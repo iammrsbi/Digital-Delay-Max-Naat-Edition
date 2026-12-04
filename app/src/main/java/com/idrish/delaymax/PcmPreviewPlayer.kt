@@ -11,7 +11,8 @@ import kotlin.math.roundToInt
 class PcmPreviewPlayer(
     sampleRate: Int,
     private val channels: Int,
-    private val samples: FloatArray
+    private val samples: FloatArray,
+    private val onDiagnostic: (String) -> Unit = {}
 ) {
     private val running = AtomicBoolean(false)
     private var track: AudioTrack? = null
@@ -39,16 +40,26 @@ class PcmPreviewPlayer(
             .setTransferMode(AudioTrack.MODE_STREAM)
             .build()
         check(track?.state == AudioTrack.STATE_INITIALIZED) { "Audio preview could not start" }
+        onDiagnostic("AudioTrack init state=${track?.state} (1=INITIALIZED), sampleRate=$sampleRate, channels=$channels, session=${track?.audioSessionId}")
     }
 
     fun play() {
         val output = track ?: return
         if (!running.compareAndSet(false, true)) return
-        output.play()
+        try {
+            output.play()
+            onDiagnostic("AudioTrack.play() called; state=${output.state}, playState=${output.playState} (3=PLAYING)")
+        } catch (error: Exception) {
+            running.set(false)
+            onDiagnostic("AudioTrack.play() EXCEPTION: ${error.javaClass.simpleName}: ${error.message}")
+            return
+        }
         worker = Thread {
             Process.setThreadPriority(Process.THREAD_PRIORITY_AUDIO)
             val block = ShortArray(2048)
             var sampleIndex = 0
+            var writeCalls = 0
+            var lastWriteReturn = 0
             while (running.get() && sampleIndex < samples.size) {
                 val count = minOf(block.size, samples.size - sampleIndex)
                 for (i in 0 until count) {
@@ -57,8 +68,18 @@ class PcmPreviewPlayer(
                 }
                 var written = 0
                 while (written < count && running.get()) {
-                    val n = output.write(block, written, count - written, AudioTrack.WRITE_BLOCKING)
+                    val n = try {
+                        output.write(block, written, count - written, AudioTrack.WRITE_BLOCKING)
+                    } catch (error: Exception) {
+                        onDiagnostic("AudioTrack.write() EXCEPTION: ${error.javaClass.simpleName}: ${error.message}")
+                        running.set(false)
+                        break
+                    }
+                    writeCalls++
+                    lastWriteReturn = n
+                    if (writeCalls == 1) onDiagnostic("AudioTrack.write() first return=$n; state=${output.state}; playState=${output.playState}")
                     if (n <= 0) {
+                        onDiagnostic("PLAYBACK ERROR: AudioTrack.write() returned $n; writes=$writeCalls; offset=$sampleIndex/${samples.size}")
                         running.set(false)
                         break
                     }
@@ -67,6 +88,7 @@ class PcmPreviewPlayer(
                 sampleIndex += count
             }
             running.set(false)
+            onDiagnostic("Preview worker finished; writes=$writeCalls; lastWriteReturn=$lastWriteReturn; AudioTrack state=${output.state}; playState=${output.playState}; playbackHead=${output.playbackHeadPosition}; samplesSent=$sampleIndex/${samples.size}")
         }.apply { name = "DDM-File-Preview"; start() }
     }
 
