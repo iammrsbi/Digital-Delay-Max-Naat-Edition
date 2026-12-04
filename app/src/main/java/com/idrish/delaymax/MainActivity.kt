@@ -278,9 +278,8 @@ private fun DigitalDelayApp(engine: AudioEngine, onMicToggle: (Boolean) -> Unit)
     Column(
         modifier = Modifier.fillMaxSize()
             .background(Brush.verticalGradient(listOf(Color(0xFF020611), Color(0xFF071B34), Color(0xFF03101F))))
-            .verticalScroll(rememberScrollState())
             .padding(horizontal = 10.dp, vertical = 8.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp)
+        verticalArrangement = Arrangement.spacedBy(7.dp)
     ) {
         Surface(
             modifier = Modifier.fillMaxWidth(),
@@ -305,6 +304,25 @@ private fun DigitalDelayApp(engine: AudioEngine, onMicToggle: (Boolean) -> Unit)
             }
         }
 
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            NavigationChip("FX", selectedTab == "FX", Modifier.weight(1f)) { selectedTab = "FX" }
+            NavigationChip("PRESETS", selectedTab == "Presets", Modifier.weight(1f)) { selectedTab = "Presets" }
+        }
+
+        if (selectedTab == "Live") {
+            Row(
+                modifier = Modifier.fillMaxWidth().weight(1f),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                verticalAlignment = Alignment.Top
+            ) {
+                Column(
+                    modifier = Modifier.weight(1f).fillMaxHeight()
+                        .background(Panel.copy(alpha = 0.72f), RoundedCornerShape(18.dp))
+                        .border(1.dp, NeonBlue.copy(alpha = 0.65f), RoundedCornerShape(18.dp))
+                        .padding(8.dp).verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(7.dp)
+                ) {
+                    Text("LIVE MIC", color = NeonBlue, fontWeight = FontWeight.Black, style = MaterialTheme.typography.titleMedium)
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -380,7 +398,6 @@ private fun DigitalDelayApp(engine: AudioEngine, onMicToggle: (Boolean) -> Unit)
                 }
             }
         }
-
         if (selectedTab == "Live") {
             Box(Modifier.fillMaxWidth()) {
                 OutlinedButton(
@@ -416,8 +433,6 @@ private fun DigitalDelayApp(engine: AudioEngine, onMicToggle: (Boolean) -> Unit)
             }
         }
 
-        when (selectedTab) {
-            "Live" -> {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
                     Button(onClick = { bypassOn = !bypassOn; engine.setBypass(bypassOn) }, modifier = Modifier.weight(1.35f).height(62.dp), shape = RoundedCornerShape(12.dp), colors = ButtonDefaults.buttonColors(containerColor = if (bypassOn) Color(0xFFFFB000) else Accent, contentColor = Color.Black)) { Text(if (bypassOn) "BYPASS ON" else "PEDAL BYPASS", fontWeight = FontWeight.Black) }
                     Surface(modifier = Modifier.weight(1f).height(62.dp).pointerInput(screenLocked) { detectTapGestures(onLongPress = { screenLocked = !screenLocked }) }, shape = RoundedCornerShape(12.dp), color = if (screenLocked) Color(0xFF7A2D2D) else Titanium, border = androidx.compose.foundation.BorderStroke(1.dp, NeonBlue)) {
@@ -521,51 +536,17 @@ private fun DigitalDelayApp(engine: AudioEngine, onMicToggle: (Boolean) -> Unit)
                 
                 
             }
+                
                 }
-            "FX" -> {
-                SectionPanel("FIVE-BAND EQ  •  ±12 dB") {
-                    SliderControl("60 Hz", db(eq60), eq60, -12f..12f) { eq60 = it }
-                    SliderControl("230 Hz", db(eq230), eq230, -12f..12f) { eq230 = it }
-                    SliderControl("910 Hz", db(eq910), eq910, -12f..12f) { eq910 = it }
-                    SliderControl("3.6 kHz", db(eq3600), eq3600, -12f..12f) { eq3600 = it }
-                    SliderControl("14 kHz", db(eq14000), eq14000, -12f..12f) { eq14000 = it }
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Button(onClick = {
-                            eq60 = 5f; eq230 = 3f; eq910 = 0f; eq3600 = 0f; eq14000 = 0f
-                        }, modifier = Modifier.weight(1f), colors = ButtonDefaults.buttonColors(containerColor = Accent, contentColor = Color.Black)) {
-                            Text("BASS BOOST")
-                        }
-                        Button(onClick = {
-                            eq60 = -2f; eq230 = -1f; eq910 = 1.5f; eq3600 = 3f; eq14000 = 1.5f
-                        }, modifier = Modifier.weight(1f), colors = ButtonDefaults.buttonColors(containerColor = Accent, contentColor = Color.Black)) {
-                            Text("CLEAR VOICE")
-                        }
-                    }
-                }
-                SectionPanel("COMPRESSOR") {
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                        Text(if (compressorOn) "ON" else "OFF", color = if (compressorOn) Accent else Muted, fontWeight = FontWeight.Bold)
-                        Switch(checked = compressorOn, onCheckedChange = { compressorOn = it })
-                    }
-                    SliderControl("AMOUNT", percent(compressorAmount), compressorAmount, 0f..1f) { compressorAmount = it }
-                }
-                SectionPanel("NOISE REDUCTION") {
-                    SliderControl("ADAPTIVE REDUCTION", percent(noiseReduction), noiseReduction, 0f..1f) { noiseReduction = it }
-                    Text("Combines adaptive level-based attenuation with Android noise suppression when supported by the device.", color = Muted, style = MaterialTheme.typography.bodySmall)
-                }
-            }
-            "Presets" -> {
-                Text("VOCAL PRESETS", color = Accent, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                PresetManager.presets.forEach { preset ->
-                    PresetCard(preset, selectedPreset == preset.name) { applyVocalPreset(preset) }
-                }
-                Text("SOUND STYLE", color = Accent, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                Text("Inspired tonal starting points — not exact copies of the named hardware.", color = Muted, style = MaterialTheme.typography.bodySmall)
-                PresetManager.soundStyles.forEach { style ->
-                    SoundStyleCard(style, selectedPreset == style.name) { applySoundStyle(style) }
-                }
-            }
-            "Files" -> {
+                Column(
+                    modifier = Modifier.weight(1f).fillMaxHeight()
+                        .background(Panel.copy(alpha = 0.72f), RoundedCornerShape(18.dp))
+                        .border(1.dp, IslamicGold.copy(alpha = 0.65f), RoundedCornerShape(18.dp))
+                        .padding(8.dp).verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(7.dp)
+                ) {
+                    Text("PICK FILE", color = IslamicGold, fontWeight = FontWeight.Black, style = MaterialTheme.typography.titleMedium)
+
                 SectionPanel("FILE ECHO • IMPORT") {
                     Text(selectedAudioUri?.lastPathSegment ?: "No audio file selected", color = Color.White)
                     Button(
@@ -782,20 +763,50 @@ private fun DigitalDelayApp(engine: AudioEngine, onMicToggle: (Boolean) -> Unit)
                                 }
                 PresetQuickButtons(selectedPreset, ::applyVocalPreset)
 
+            
+                }
+            }
+        } else {
+            Column(
+                modifier = Modifier.fillMaxWidth().weight(1f).verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                when (selectedTab) {
+                    "FX" -> {
+                        SectionPanel("FIVE-BAND EQ • ±12 dB") {
+                            SliderControl("60 Hz", db(eq60), eq60, -12f..12f) { eq60 = it }
+                            SliderControl("230 Hz", db(eq230), eq230, -12f..12f) { eq230 = it }
+                            SliderControl("910 Hz", db(eq910), eq910, -12f..12f) { eq910 = it }
+                            SliderControl("3.6 kHz", db(eq3600), eq3600, -12f..12f) { eq3600 = it }
+                            SliderControl("14 kHz", db(eq14000), eq14000, -12f..12f) { eq14000 = it }
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Button(onClick = { eq60 = 5f; eq230 = 3f; eq910 = 0f; eq3600 = 0f; eq14000 = 0f }, modifier = Modifier.weight(1f), colors = ButtonDefaults.buttonColors(containerColor = Accent, contentColor = Color.Black)) { Text("BASS BOOST") }
+                                Button(onClick = { eq60 = -2f; eq230 = -1f; eq910 = 1.5f; eq3600 = 3f; eq14000 = 1.5f }, modifier = Modifier.weight(1f), colors = ButtonDefaults.buttonColors(containerColor = Accent, contentColor = Color.Black)) { Text("CLEAR VOICE") }
+                            }
+                        }
+                        SectionPanel("COMPRESSOR") {
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                                Text(if (compressorOn) "ON" else "OFF", color = if (compressorOn) Accent else Muted, fontWeight = FontWeight.Bold)
+                                Switch(checked = compressorOn, onCheckedChange = { compressorOn = it })
+                            }
+                            SliderControl("AMOUNT", percent(compressorAmount), compressorAmount, 0f..1f) { compressorAmount = it }
+                        }
+                        SectionPanel("NOISE REDUCTION") {
+                            SliderControl("ADAPTIVE REDUCTION", percent(noiseReduction), noiseReduction, 0f..1f) { noiseReduction = it }
+                            Text("Combines adaptive level-based attenuation with Android noise suppression when supported by the device.", color = Muted, style = MaterialTheme.typography.bodySmall)
+                        }
+                    }
+                    "Presets" -> {
+                        Text("VOCAL PRESETS", color = Accent, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                        PresetManager.presets.forEach { preset -> PresetCard(preset, selectedPreset == preset.name) { applyVocalPreset(preset) } }
+                        Text("SOUND STYLE", color = Accent, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                        Text("Inspired tonal starting points — not exact copies of the named hardware.", color = Muted, style = MaterialTheme.typography.bodySmall)
+                        PresetManager.soundStyles.forEach { style -> SoundStyleCard(style, selectedPreset == style.name) { applySoundStyle(style) } }
+                    }
+                }
             }
         }
-
-        Row(
-            modifier = Modifier.fillMaxWidth()
-                .background(Panel, RoundedCornerShape(16.dp))
-                .padding(6.dp),
-            horizontalArrangement = Arrangement.spacedBy(4.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            NavigationChip("1 • LIVE", selectedTab == "Live", Modifier.weight(1f)) { selectedTab = "Live" }
-            NavigationChip("2 • FILE & EFFECTS", selectedTab == "Files", Modifier.weight(1f)) { selectedTab = "Files" }
-        }
-        Text(if (selectedTab == "Live") "LIVE PEDAL  •  MIC → DELAY → STEREO OUTPUT" else "FILE PROCESSOR  •  EFFECTS → WAV EXPORT", color = Accent, style = MaterialTheme.typography.labelSmall)
+        Text(if (selectedTab == "Live") "LIVE MIC  •  LEFT     |     FILE PREVIEW  •  RIGHT" else selectedTab.uppercase(), color = Accent, style = MaterialTheme.typography.labelSmall)
     }
 }
 
