@@ -303,51 +303,35 @@ private fun DigitalDelayApp(engine: AudioEngine, onMicToggle: (Boolean) -> Unit)
         }
 
         if (selectedTab == "Live") {
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                Box(Modifier.weight(1f)) {
-                    OutlinedButton(
-                        onClick = { inputMenuOpen = true },
-                        modifier = Modifier.fillMaxWidth(),
-                        colors = ButtonDefaults.outlinedButtonColors(contentColor = Accent),
-                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 10.dp)
-                    ) { Text("MIC • $selectedInputDeviceName", maxLines = 1, style = MaterialTheme.typography.labelSmall) }
-                    DropdownMenu(expanded = inputMenuOpen, onDismissRequest = { inputMenuOpen = false }) {
-                        DropdownMenuItem(text = { Text("AUTO DETECTION") }, onClick = {
+            Box(Modifier.fillMaxWidth()) {
+                OutlinedButton(
+                    onClick = { inputMenuOpen = true },
+                    modifier = Modifier.fillMaxWidth(),
+                    colors = ButtonDefaults.outlinedButtonColors(contentColor = Accent)
+                ) { Text("MIC INPUT • $selectedInputDeviceName") }
+                DropdownMenu(expanded = inputMenuOpen, onDismissRequest = { inputMenuOpen = false }) {
+                    DropdownMenuItem(
+                        text = { Text("AUTO DETECTION") },
+                        onClick = {
                             selectedInputDeviceId = null
                             selectedInputDeviceName = "AUTO DETECT"
                             engine.preferredInputDeviceId = null
                             inputMenuOpen = false
                             if (micOn) { engine.stop(); engine.start(context) }
-                        })
-                        availableInputDevices.forEach { device ->
-                            val deviceName = device.productName.toString().ifBlank { "Input device ${device.id}" }
-                            DropdownMenuItem(text = { Text(deviceName) }, onClick = {
+                        }
+                    )
+                    availableInputDevices.forEach { device ->
+                        val deviceName = device.productName.toString().ifBlank { "Input device ${device.id}" }
+                        DropdownMenuItem(
+                            text = { Text(deviceName) },
+                            onClick = {
                                 selectedInputDeviceId = device.id
                                 selectedInputDeviceName = deviceName
                                 engine.preferredInputDeviceId = device.id
                                 inputMenuOpen = false
                                 if (micOn) { engine.stop(); engine.start(context) }
-                            })
-                        }
-                    }
-                }
-                Box(Modifier.weight(0.78f)) {
-                    OutlinedButton(
-                        onClick = { voiceMenuOpen = true },
-                        modifier = Modifier.fillMaxWidth(),
-                        colors = ButtonDefaults.outlinedButtonColors(contentColor = Accent),
-                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 10.dp)
-                    ) { Text("VOICE  ▾", fontWeight = FontWeight.ExtraBold, maxLines = 1) }
-                    DropdownMenu(expanded = voiceMenuOpen, onDismissRequest = { voiceMenuOpen = false }) {
-                        PresetManager.naatKhawans.forEach { preset ->
-                            DropdownMenuItem(
-                                text = { Text(preset.name) },
-                                onClick = {
-                                    applyVocalPreset(preset)
-                                    voiceMenuOpen = false
-                                }
-                            )
-                        }
+                            }
+                        )
                     }
                 }
             }
@@ -725,9 +709,29 @@ private fun DigitalDelayApp(engine: AudioEngine, onMicToggle: (Boolean) -> Unit)
             modifier = Modifier.fillMaxWidth()
                 .background(Panel, RoundedCornerShape(16.dp))
                 .padding(6.dp),
-            horizontalArrangement = Arrangement.spacedBy(4.dp)
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
+            verticalAlignment = Alignment.CenterVertically
         ) {
-            NavigationChip("1 • LIVE PEDAL", selectedTab == "Live", Modifier.weight(1f)) { selectedTab = "Live" }
+            NavigationChip("1 • LIVE", selectedTab == "Live", Modifier.weight(1f)) { selectedTab = "Live" }
+            Box {
+                OutlinedButton(
+                    onClick = { voiceMenuOpen = true },
+                    enabled = selectedTab == "Live",
+                    contentPadding = PaddingValues(horizontal = 9.dp, vertical = 10.dp),
+                    colors = ButtonDefaults.outlinedButtonColors(contentColor = Accent, disabledContentColor = Muted)
+                ) { Text("VOICE  ▾", fontWeight = FontWeight.ExtraBold, style = MaterialTheme.typography.labelMedium) }
+                DropdownMenu(expanded = voiceMenuOpen, onDismissRequest = { voiceMenuOpen = false }) {
+                    PresetManager.naatKhawans.forEach { preset ->
+                        DropdownMenuItem(
+                            text = { Text(preset.name) },
+                            onClick = {
+                                applyVocalPreset(preset)
+                                voiceMenuOpen = false
+                            }
+                        )
+                    }
+                }
+            }
             NavigationChip("2 • FILE & EFFECTS", selectedTab == "Files", Modifier.weight(1f)) { selectedTab = "Files" }
         }
         Text(if (selectedTab == "Live") "LIVE PEDAL  •  MIC → DELAY → STEREO OUTPUT" else "FILE PROCESSOR  •  EFFECTS → WAV EXPORT", color = Accent, style = MaterialTheme.typography.labelSmall)
