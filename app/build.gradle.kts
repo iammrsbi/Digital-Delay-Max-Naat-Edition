@@ -10,8 +10,8 @@ android {
         applicationId = "com.idrish.delaymax"
         minSdk = 24
         targetSdk = 35
-        versionCode = 1
-        versionName = "0.1.0"
+        versionCode = 17
+        versionName = "1.7-Test-WAV"
     }
     buildFeatures { compose = true }
     compileOptions {
