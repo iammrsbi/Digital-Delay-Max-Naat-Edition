@@ -47,6 +47,27 @@ class AudioEngine {
 
     fun setEqualizer(gains: Equalizer) = equalizerProcessor.setGains(gains)
 
+    fun applyPreset(preset: VocalPreset) {
+        delayProcessor.mode = DelayProcessor.Mode.SINGLE
+        delayProcessor.delayTimeMs = preset.delayMs
+        delayProcessor.feedback = preset.feedback
+        delayProcessor.mix = preset.echoLevel
+        reverbProcessor.mix = preset.reverbMix
+        rightReverbProcessor.mix = preset.reverbMix
+        reverbProcessor.decay = preset.reverbDecay
+        rightReverbProcessor.decay = preset.reverbDecay
+        preset.roomPreset?.let {
+            reverbProcessor.applyPreset(it)
+            rightReverbProcessor.applyPreset(it)
+            // Preserve the exact preset mix after applying room defaults.
+            reverbProcessor.mix = preset.reverbMix
+            rightReverbProcessor.mix = preset.reverbMix
+            reverbProcessor.decay = preset.reverbDecay
+            rightReverbProcessor.decay = preset.reverbDecay
+        }
+        equalizerProcessor.setGains(preset.equalizer)
+    }
+
     @Synchronized fun start(context: Context) {
         if (running.get()) return
         val inputMin = AudioRecord.getMinBufferSize(
