@@ -68,7 +68,16 @@ class AudioEngine {
 
     fun setBypass(enabled: Boolean) { effectsBypassed = enabled }
 
+    fun beginHoldRecording(periodMs: Float) {
+        pingPongProcessor.mode = DelayProcessor.Mode.HOLD
+        pingPongProcessor.beginHoldRecording(periodMs)
+    }
+
+    fun isHoldReady(): Boolean = pingPongProcessor.isHoldReady()
+
     fun setHold(enabled: Boolean) { pingPongProcessor.setHold(enabled) }
+
+    fun stopHoldRecording() { pingPongProcessor.stopHoldRecording() }
 
     fun setPedalMode(modeName: String) {
         pingPongProcessor.mode = when (modeName) {
