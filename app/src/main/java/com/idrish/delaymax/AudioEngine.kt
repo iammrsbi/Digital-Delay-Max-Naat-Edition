@@ -46,9 +46,6 @@ class AudioEngine {
     @Volatile var outputPeak: Float = 0f
         private set
 
-    fun setOutputGain(value: Float) {
-        outputGain = value
-    }
 
     @Volatile var noiseSuppressorEnabled: Boolean = true
         set(value) {
