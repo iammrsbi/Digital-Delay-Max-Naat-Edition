@@ -115,9 +115,9 @@ class DelayProcessor(private val sampleRate: Int = 48_000) {
                 val heldR = holdRight[holdReadIndex]
                 output[0] = heldL
                 output[1] = heldR
-                holdReadIndex++
-                if (holdReadIndex >= holdStartIndex + holdLengthSamples ||
-                    holdReadIndex >= holdCapacity) holdReadIndex = holdStartIndex
+                holdReadIndex = (holdReadIndex + 1) % holdCapacity
+                val holdEndIndex = (holdStartIndex + holdLengthSamples) % holdCapacity
+                if (holdReadIndex == holdEndIndex) holdReadIndex = holdStartIndex
             }
             return
         }
