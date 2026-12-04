@@ -44,7 +44,8 @@ class ReverbProcessor(sampleRate: Int = 48_000) {
             val index = combIndices[i]
             val delayed = line[index]
             val combSeconds = line.size.toFloat() / sampleRate.coerceAtLeast(1)
-            val feedbackGain = exp(-6.907755f * combSeconds / decaySeconds).coerceIn(0f, 0.9995f)
+            val roomScaledSeconds = combSeconds * (0.70f + roomSize * 0.60f)
+            val feedbackGain = exp(-6.907755f * roomScaledSeconds / decaySeconds).coerceIn(0f, 0.9995f)
             line[index] = (input + delayed * feedbackGain).coerceIn(-1.5f, 1.5f)
             combIndices[i] = if (index + 1 == line.size) 0 else index + 1
             sum += delayed
