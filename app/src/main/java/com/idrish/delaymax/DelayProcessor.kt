@@ -43,6 +43,13 @@ class DelayProcessor(private val sampleRate: Int = 48_000) {
     }
 
     fun processStereo(left: Float, right: Float): Pair<Float, Float> {
+        val output = FloatArray(2)
+        processStereo(left, right, output)
+        return output[0] to output[1]
+    }
+
+    /** Allocation-free stereo path; output must contain at least two elements. */
+    fun processStereo(left: Float, right: Float, output: FloatArray) {
         val delay1 = (delayTimeMs * sampleRate / 1000f).roundToInt().coerceIn(1, maxDelaySamples)
         val delay2 = (delay1 * secondTapRatio).roundToInt().coerceIn(1, maxDelaySamples)
         val read1 = wrap(writeIndex - delay1)
@@ -79,8 +86,8 @@ class DelayProcessor(private val sampleRate: Int = 48_000) {
         rightLine[writeIndex] = rightLine[writeIndex].coerceIn(-1.2f, 1.2f)
         writeIndex = if (writeIndex + 1 == leftLine.size) 0 else writeIndex + 1
         val dry = 1f - mix
-        return ((left * dry + wetL * mix).coerceIn(-1f, 1f)) to
-            ((right * dry + wetR * mix).coerceIn(-1f, 1f))
+        output[0] = (left * dry + wetL * mix).coerceIn(-1f, 1f)
+        output[1] = (right * dry + wetR * mix).coerceIn(-1f, 1f)
     }
 
     private fun wrap(index: Int): Int = if (index < 0) index + leftLine.size else index
