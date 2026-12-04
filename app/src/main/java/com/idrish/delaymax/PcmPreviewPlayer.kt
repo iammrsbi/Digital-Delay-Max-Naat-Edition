@@ -69,7 +69,8 @@ class PcmPreviewPlayer(
         }
         worker = Thread {
             Process.setThreadPriority(Process.THREAD_PRIORITY_AUDIO)
-            val block = ShortArray(2048)
+            // Keep writes short so pause/stop can interrupt promptly on vendor audio drivers.
+            val block = ShortArray(512)
             var sampleIndex = 0
             var lastProgressAt = 0L
             try {
@@ -85,11 +86,16 @@ class PcmPreviewPlayer(
                     }
                     var written = 0
                     while (running.get() && !paused.get() && written < count) {
-                        // Use blocking writes in short chunks. Some Android audio drivers
-                        // return zero repeatedly for WRITE_NON_BLOCKING, leaving the UI at 0:00.
-                        val n = output.write(block, written, count - written)
+                        // Explicit WRITE_BLOCKING avoids relying on the deprecated overload's
+                        // device-dependent transfer behaviour. A zero write is retried; a
+                        // negative result is surfaced as a real playback error.
+                        val n = output.write(
+                            block, written, count - written, AudioTrack.WRITE_BLOCKING
+                        )
                         when {
                             n > 0 -> written += n
+                            n == 0 -> Thread.sleep(5)
+                            paused.get() || !running.get() -> break
                             else -> throw IllegalStateException("Audio output stopped (code $n)")
                         }
                     }
