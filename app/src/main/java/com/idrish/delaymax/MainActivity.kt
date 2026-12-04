@@ -439,7 +439,7 @@ private fun DigitalDelayApp(engine: AudioEngine, onMicToggle: (Boolean) -> Unit)
                                             context.contentResolver, uri, leftDelayMs, rightDelayMs, dualFeedback, dualMix,
                                             delayMs, feedback, echoLevel, reverbSize, reverbMix, reverbDecaySeconds,
                                             Equalizer(eq60, eq230, eq910, eq3600, eq14000),
-                                            compressorOn, compressorAmount, noiseReduction, outputGain
+                                            compressorOn, compressorAmount, if (noiseGateOn) noiseReduction else 0f, outputGain
                                         )
                                     }
                                     processedAudio = result
