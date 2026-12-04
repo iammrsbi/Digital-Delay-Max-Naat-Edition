@@ -102,6 +102,7 @@ class MainActivity : ComponentActivity() {
 
 @Composable
 private fun DigitalDelayApp(engine: AudioEngine, onMicToggle: (Boolean) -> Unit) {
+    val context = LocalContext.current
     var micOn by remember { mutableStateOf(false) }
     var inputMenuOpen by remember { mutableStateOf(false) }
     var selectedInputDeviceId by remember { mutableStateOf<Int?>(null) }
@@ -143,7 +144,6 @@ private fun DigitalDelayApp(engine: AudioEngine, onMicToggle: (Boolean) -> Unit)
     var eq910 by remember { mutableFloatStateOf(0f) }
     var eq3600 by remember { mutableFloatStateOf(0f) }
     var eq14000 by remember { mutableFloatStateOf(0f) }
-    val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var selectedAudioUri by remember { mutableStateOf<Uri?>(null) }
     var processedAudio by remember { mutableStateOf<ProcessedAudio?>(null) }
