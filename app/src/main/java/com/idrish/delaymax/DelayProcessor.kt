@@ -7,7 +7,7 @@ import kotlin.math.sin
 class DelayProcessor(private val sampleRate: Int = 48_000) {
     enum class Mode { SINGLE, DUAL, PING_PONG, MODULATE, ANALOG, HOLD }
 
-    private val maxDelaySamples = sampleRate.coerceAtLeast(8) // 1000 ms
+    private val maxDelaySamples = (sampleRate * 32 / 10).coerceAtLeast(8) // 3200 ms
     private val leftLine = FloatArray(maxDelaySamples + 1)
     private val rightLine = FloatArray(maxDelaySamples + 1)
     private var writeIndex = 0
@@ -37,7 +37,7 @@ class DelayProcessor(private val sampleRate: Int = 48_000) {
 
     @Volatile var mode: Mode = Mode.SINGLE
     @Volatile var delayTimeMs: Float = 200f
-        set(value) { field = value.coerceIn(1f, 1000f) }
+        set(value) { field = value.coerceIn(1f, 3200f) }
     @Volatile var leftDelayTimeMs: Float = 200f
         set(value) { field = value.coerceIn(1f, 1000f) }
     @Volatile var rightDelayTimeMs: Float = 350f
@@ -62,7 +62,7 @@ class DelayProcessor(private val sampleRate: Int = 48_000) {
             Mode.PING_PONG, Mode.MODULATE, Mode.ANALOG, Mode.HOLD -> delayed
         }
         val feedbackSignal = when (mode) {
-            Mode.SINGLE, Mode.PING_PONG -> delayed
+            Mode.SINGLE, Mode.PING_PONG, Mode.MODULATE, Mode.ANALOG, Mode.HOLD -> delayed
             Mode.DUAL -> delayed + tap2 * 0.5f
         }
         leftLine[writeIndex] = (input + feedbackSignal * feedback).coerceIn(-1.2f, 1.2f)
@@ -137,6 +137,12 @@ class DelayProcessor(private val sampleRate: Int = 48_000) {
                 wetR = delayedR
                 leftLine[writeIndex] = left + delayedR * feedback
                 rightLine[writeIndex] = delayedL * feedback
+            }
+            Mode.HOLD -> {
+                wetL = delayedL
+                wetR = delayedR
+                leftLine[writeIndex] = left
+                rightLine[writeIndex] = right
             }
         }
 
