@@ -63,7 +63,7 @@ class AudioEngine {
 
     @Volatile var preferredInputDeviceId: Int? = null
 
-    @Volatile var outputGain: Float = 1.5f
+    @Volatile var outputGain: Float = 2.0f
         set(value) { field = value.coerceIn(0.5f, 3.0f) }
 
     @Volatile var outputPeak: Float = 0f
