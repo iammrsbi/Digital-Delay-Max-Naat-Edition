@@ -6,15 +6,52 @@ data class VocalPreset(
     val feedback: Float,
     val echoLevel: Float,
     val reverbMix: Float,
-    val reverbDecay: Float
+    val reverbDecay: Float,
+    val equalizer: Equalizer = Equalizer(),
+    val roomPreset: ReverbProcessor.RoomPreset? = null
 )
 
 object PresetManager {
+    // Percent-style controls are stored as 0.0..1.0 fractions.
     val presets = listOf(
-        VocalPreset("Naat Khawani", 200f, 0.28f, 0.32f, 0.22f, 0.58f),
-        VocalPreset("Hamd", 240f, 0.22f, 0.28f, 0.28f, 0.62f),
-        VocalPreset("Manqabat", 320f, 0.34f, 0.38f, 0.25f, 0.64f),
-        VocalPreset("Live Stage", 180f, 0.20f, 0.25f, 0.18f, 0.48f),
-        VocalPreset("Masjid Hall", 420f, 0.18f, 0.22f, 0.42f, 0.72f)
+        VocalPreset(
+            name = "Naat Khawani",
+            delayMs = 380f,
+            feedback = 0.35f,
+            echoLevel = 0.35f,
+            reverbMix = 0.45f,
+            reverbDecay = 0.72f,
+            equalizer = Equalizer(
+                hz60 = -2f, hz230 = -1f, hz910 = 1.5f, hz3600 = 3f, hz14000 = 1.5f
+            ),
+            roomPreset = ReverbProcessor.RoomPreset.MASJID_HALL
+        ),
+        VocalPreset(
+            name = "Hamd",
+            delayMs = 250f,
+            feedback = 0.25f,
+            echoLevel = 0.35f,
+            reverbMix = 0.30f,
+            reverbDecay = 0.62f
+        ),
+        VocalPreset(
+            name = "Manqabat",
+            delayMs = 450f,
+            feedback = 0.45f,
+            echoLevel = 0.38f,
+            reverbMix = 0.55f,
+            reverbDecay = 0.76f
+        ),
+        VocalPreset(
+            name = "Live Stage",
+            delayMs = 320f,
+            feedback = 0.30f,
+            echoLevel = 0.35f,
+            reverbMix = 0.60f,
+            reverbDecay = 0.86f,
+            roomPreset = ReverbProcessor.RoomPreset.BIG_HALL
+        )
     )
+
+    fun find(name: String): VocalPreset? = presets.firstOrNull { it.name == name }
 }
