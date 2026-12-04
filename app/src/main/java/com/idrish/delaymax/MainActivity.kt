@@ -813,7 +813,7 @@ private fun DigitalDelayApp(engine: AudioEngine, onMicToggle: (Boolean) -> Unit)
                 }
             }
         }
-        Text(if (selectedTab == "Live") "LIVE MIC  •  LEFT     |     FILE PREVIEW  •  RIGHT" else selectedTab.uppercase(), color = Accent, style = MaterialTheme.typography.labelSmall)
+        Text(if (selectedTab == "Live") "LIVE MIC  •  FILE PREVIEW  •  PORTRAIT CONSOLE" else selectedTab.uppercase(), color = Accent, style = MaterialTheme.typography.labelSmall)
     }
 }
 
