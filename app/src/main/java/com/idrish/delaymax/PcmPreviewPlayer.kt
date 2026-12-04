@@ -92,6 +92,16 @@ class PcmPreviewPlayer(
         }.apply { name = "DDM-File-Preview"; start() }
     }
 
+    fun pause() {
+        try { track?.pause() } catch (_: Exception) { }
+    }
+
+    fun resume() {
+        try {
+            if (track?.state == AudioTrack.STATE_INITIALIZED) track?.play()
+        } catch (_: Exception) { }
+    }
+
     fun stop() {
         running.set(false)
         try { track?.pause(); track?.flush() } catch (_: Exception) { }
