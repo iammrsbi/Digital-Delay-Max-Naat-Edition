@@ -8,7 +8,8 @@ data class VocalPreset(
     val reverbMix: Float,
     val reverbDecay: Float,
     val equalizer: Equalizer = Equalizer(),
-    val roomPreset: ReverbProcessor.RoomPreset? = null
+    val roomPreset: ReverbProcessor.RoomPreset? = null,
+    val roomSize: Float = 0.70f
 )
 
 data class SoundStylePreset(
@@ -65,6 +66,20 @@ object PresetManager {
             reverbDecay = 0.86f,
             roomPreset = ReverbProcessor.RoomPreset.BIG_HALL
         )
+    )
+
+    // User-defined Naat Khawan starting presets. Values are editable after selection.
+    val naatKhawans = listOf(
+        VocalPreset("Rafique Raza Qadri", 365f, 0.375f, 0.38f, 0.40f, 0.82f, Equalizer(-1f, 0f, 1f, 2.5f, 1f), ReverbProcessor.RoomPreset.BIG_HALL, 0.92f),
+        VocalPreset("Sabir Raza Azhari", 345f, 0.325f, 0.36f, 0.375f, 0.76f, Equalizer(-1f, 0f, 1.5f, 2.8f, 1.2f), ReverbProcessor.RoomPreset.MASJID_HALL, 0.78f),
+        VocalPreset("Owais Raza Qadri", 295f, 0.225f, 0.30f, 0.525f, 0.72f, Equalizer(-1f, 0f, 1f, 1.8f, 1.5f), ReverbProcessor.RoomPreset.PLATE, 0.58f),
+        VocalPreset("Akram Raza Mujeebi", 315f, 0.275f, 0.34f, 0.45f, 0.74f, Equalizer(-1f, 0f, 1.3f, 2f, 1f), ReverbProcessor.RoomPreset.MASJID_HALL, 0.72f),
+        VocalPreset("Asad Iqbal Kalkattavi", 355f, 0.375f, 0.38f, 0.35f, 0.68f, Equalizer(-1f, 0f, 1.2f, 2.4f, 1f), ReverbProcessor.RoomPreset.MASJID_HALL, 0.66f),
+        VocalPreset("Hafiz Tahir Qadri", 275f, 0.225f, 0.28f, 0.475f, 0.70f, Equalizer(-1f, 0f, 1.2f, 2.2f, 1.3f), ReverbProcessor.RoomPreset.PLATE, 0.56f),
+        VocalPreset("Qari Habibullah Faizi", 350f, 0.325f, 0.36f, 0.40f, 0.78f, Equalizer(-1f, 0f, 1.4f, 2.6f, 1.3f), ReverbProcessor.RoomPreset.MASJID_HALL, 0.80f),
+        VocalPreset("Hafiz Ahmed Raza Qadri", 285f, 0.225f, 0.30f, 0.475f, 0.80f, Equalizer(-1f, 0f, 1f, 1.8f, 1.4f), ReverbProcessor.RoomPreset.MASJID_HALL, 0.74f),
+        VocalPreset("Nadeem Raza Faizi", 335f, 0.325f, 0.35f, 0.40f, 0.72f, Equalizer(-1f, 0f, 1.5f, 2.5f, 1.2f), ReverbProcessor.RoomPreset.MASJID_HALL, 0.68f),
+        VocalPreset("Farhan Ali Qadri", 265f, 0.175f, 0.25f, 0.45f, 0.60f, Equalizer(-1f, 0f, 1f, 2f, 1f), ReverbProcessor.RoomPreset.SMALL_ROOM, 0.40f)
     )
 
     // Inspired sound profiles only; these are DSP starting points, not hardware emulations.
