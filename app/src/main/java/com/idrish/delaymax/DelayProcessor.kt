@@ -22,7 +22,25 @@ class DelayProcessor(private val sampleRate: Int = 48_000) {
     @Volatile var secondTapRatio: Float = 0.5f
         set(value) { field = value.coerceIn(0.1f, 0.95f) }
 
-    fun process(input: Float): Float = processStereo(input, input).first
+    /** Allocation-free mono path used by the live microphone engine. */
+    fun process(input: Float): Float {
+        val delay1 = (delayTimeMs * sampleRate / 1000f).roundToInt().coerceIn(1, maxDelaySamples)
+        val delay2 = (delay1 * secondTapRatio).roundToInt().coerceIn(1, maxDelaySamples)
+        val delayed = leftLine[wrap(writeIndex - delay1)]
+        val tap2 = leftLine[wrap(writeIndex - delay2)]
+        val wet = when (mode) {
+            Mode.SINGLE -> delayed
+            Mode.DUAL -> (delayed + tap2 * 0.5f) * (2f / 3f)
+            Mode.PING_PONG -> delayed
+        }
+        val feedbackSignal = when (mode) {
+            Mode.SINGLE, Mode.PING_PONG -> delayed
+            Mode.DUAL -> delayed + tap2 * 0.5f
+        }
+        leftLine[writeIndex] = (input + feedbackSignal * feedback).coerceIn(-1.2f, 1.2f)
+        writeIndex = if (writeIndex + 1 == leftLine.size) 0 else writeIndex + 1
+        return (input * (1f - mix) + wet * mix).coerceIn(-1f, 1f)
+    }
 
     fun processStereo(left: Float, right: Float): Pair<Float, Float> {
         val delay1 = (delayTimeMs * sampleRate / 1000f).roundToInt().coerceIn(1, maxDelaySamples)
