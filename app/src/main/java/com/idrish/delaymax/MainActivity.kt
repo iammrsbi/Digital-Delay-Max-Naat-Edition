@@ -3,6 +3,7 @@ package com.idrish.delaymax
 import android.Manifest
 import android.content.pm.PackageManager
 import android.os.Bundle
+import android.media.AudioManager
 import android.os.SystemClock
 import android.net.Uri
 import androidx.activity.ComponentActivity
@@ -102,6 +103,13 @@ class MainActivity : ComponentActivity() {
 @Composable
 private fun DigitalDelayApp(engine: AudioEngine, onMicToggle: (Boolean) -> Unit) {
     var micOn by remember { mutableStateOf(false) }
+    var inputMenuOpen by remember { mutableStateOf(false) }
+    var selectedInputDeviceId by remember { mutableStateOf<Int?>(null) }
+    var selectedInputDeviceName by remember { mutableStateOf("AUTO DETECT") }
+    val availableInputDevices = remember(context) {
+        val manager = context.getSystemService(android.content.Context.AUDIO_SERVICE) as AudioManager
+        manager.getDevices(AudioManager.GET_DEVICES_INPUTS).toList()
+    }
     var echoLevel by remember { mutableFloatStateOf(0.40f) }
     var delayMs by remember { mutableFloatStateOf(200f) }
     var selectedDelayMode by remember { mutableStateOf("M") }
@@ -282,6 +290,41 @@ private fun DigitalDelayApp(engine: AudioEngine, onMicToggle: (Boolean) -> Unit)
                 style = MaterialTheme.typography.headlineSmall,
                 fontWeight = FontWeight.ExtraBold
             )
+        }
+
+        if (selectedTab == "Live") {
+            Box(Modifier.fillMaxWidth()) {
+                OutlinedButton(
+                    onClick = { inputMenuOpen = true },
+                    modifier = Modifier.fillMaxWidth(),
+                    colors = ButtonDefaults.outlinedButtonColors(contentColor = Accent)
+                ) { Text("MIC INPUT • $selectedInputDeviceName") }
+                DropdownMenu(expanded = inputMenuOpen, onDismissRequest = { inputMenuOpen = false }) {
+                    DropdownMenuItem(
+                        text = { Text("AUTO DETECTION") },
+                        onClick = {
+                            selectedInputDeviceId = null
+                            selectedInputDeviceName = "AUTO DETECT"
+                            engine.preferredInputDeviceId = null
+                            inputMenuOpen = false
+                            if (micOn) { engine.stop(); engine.start(context) }
+                        }
+                    )
+                    availableInputDevices.forEach { device ->
+                        val deviceName = device.productName.toString().ifBlank { "Input device ${device.id}" }
+                        DropdownMenuItem(
+                            text = { Text(deviceName) },
+                            onClick = {
+                                selectedInputDeviceId = device.id
+                                selectedInputDeviceName = deviceName
+                                engine.preferredInputDeviceId = device.id
+                                inputMenuOpen = false
+                                if (micOn) { engine.stop(); engine.start(context) }
+                            }
+                        )
+                    }
+                }
+            }
         }
 
         when (selectedTab) {
