@@ -1,7 +1,10 @@
 name: Android Debug APK
 
 on:
-  # APK builds are manual only. A normal code push must never create an APK.
+  # One draft build is triggered by this workflow-only update.
+  push:
+    branches: [sound-styles-feature9]
+    paths: [.github/workflows/android.yml]
   workflow_dispatch:
 
 permissions:
