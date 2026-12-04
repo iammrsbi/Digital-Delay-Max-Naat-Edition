@@ -163,9 +163,10 @@ private fun DigitalDelayApp(engine: AudioEngine, onMicToggle: (Boolean) -> Unit)
         onDispose { previewPlayer?.stop() }
     }
 
-    LaunchedEffect(delayMs, feedback, echoLevel, reverbMix, reverbSize, reverbDecaySeconds, leftDelayMs, rightDelayMs, dualFeedback, dualMix, compressorOn, compressorAmount, noiseReduction, outputGain, eq60, eq230, eq910, eq3600, eq14000) {
+    LaunchedEffect(selectedDelayMode, delayMs, feedback, echoLevel, reverbMix, reverbSize, reverbDecaySeconds, leftDelayMs, rightDelayMs, dualFeedback, dualMix, compressorOn, compressorAmount, noiseReduction, outputGain, eq60, eq230, eq910, eq3600, eq14000) {
         engine.setDualDelay(leftDelayMs, rightDelayMs, dualFeedback, dualMix)
         engine.setPingPong(delayMs, feedback, echoLevel)
+        engine.setPedalMode(selectedDelayMode)
         engine.setHallReverb(reverbSize, reverbMix, reverbDecaySeconds)
         engine.setCompressor(compressorOn, compressorAmount)
         engine.setNoiseReduction(noiseReduction)
@@ -190,7 +191,7 @@ private fun DigitalDelayApp(engine: AudioEngine, onMicToggle: (Boolean) -> Unit)
             if (intervals.isNotEmpty()) {
                 val average = intervals.average()
                 tapBpm = (60_000.0 / average).toInt()
-                delayMs = (60_000.0 / tapBpm.coerceAtLeast(1)).toFloat().coerceIn(1f, 1000f)
+                delayMs = (60_000.0 / tapBpm.coerceAtLeast(1)).toFloat().coerceIn(1f, delayMaxMs)
             }
         }
     }
@@ -297,12 +298,8 @@ private fun DigitalDelayApp(engine: AudioEngine, onMicToggle: (Boolean) -> Unit)
                     verticalArrangement = Arrangement.spacedBy(20.dp)
                 ) {
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
-                        RotaryKnob("D.TIME", "${delayMs.toInt()} ms", delayMs, 1f..delayMaxMs, Modifier.weight(1f)) { delayMs = it }
                         RotaryKnob("FEEDBACK", percent(feedback), feedback, 0f..0.9f, Modifier.weight(1f)) { feedback = it }
-                    }
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
                         RotaryKnob("E.LEVEL", percent(echoLevel), echoLevel, 0f..1f, Modifier.weight(1f)) { echoLevel = it }
-                        RotaryKnob("REVERB", percent(reverbMix), reverbMix, 0f..1f, Modifier.weight(1f)) { reverbMix = it }
                     }
                 }
 
@@ -313,7 +310,7 @@ private fun DigitalDelayApp(engine: AudioEngine, onMicToggle: (Boolean) -> Unit)
                     SliderControl("MIX", percent(dualMix), dualMix, 0f..1f) { dualMix = it }
                 }
                 SectionPanel("PING PONG • STEREO MOVEMENT") {
-                    SliderControl("DELAY", "${delayMs.toInt()} ms", delayMs, 1f..1000f) { delayMs = it }
+                    SliderControl("DELAY", "${delayMs.toInt()} ms", delayMs, 1f..delayMaxMs) { delayMs = it }
                     SliderControl("FEEDBACK", percent(feedback), feedback, 0f..0.9f) { feedback = it }
                     Text("Echo alternates Left → Right → Left. Mix follows the ECHO control above.", color = Muted, style = MaterialTheme.typography.bodySmall)
                 }
