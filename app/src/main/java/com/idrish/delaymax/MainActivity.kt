@@ -150,6 +150,7 @@ private fun DigitalDelayApp(engine: AudioEngine, onMicToggle: (Boolean) -> Unit)
     var fileBusy by remember { mutableStateOf(false) }
     var fileMessage by remember { mutableStateOf("Choose an audio file (MP3, WAV, M4A, AAC or OGG; device codec support required)") }
     var previewPlayer by remember { mutableStateOf<PcmPreviewPlayer?>(null) }
+    var previewPaused by remember { mutableStateOf(false) }
 
     val openAudioLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         selectedAudioUri = uri
@@ -538,6 +539,7 @@ private fun DigitalDelayApp(engine: AudioEngine, onMicToggle: (Boolean) -> Unit)
                 }
                 SectionPanel("EFFECT PREVIEW") {
                     Text(fileMessage, color = if (fileMessage.contains("failed", true)) MicOff else Muted)
+                    processedAudio?.let { Text("FILE DURATION • ${"%.1f".format(it.durationSeconds)} sec", color = Accent, fontWeight = FontWeight.Bold) }
                     Button(
                         onClick = {
                             val uri = selectedAudioUri
@@ -546,6 +548,7 @@ private fun DigitalDelayApp(engine: AudioEngine, onMicToggle: (Boolean) -> Unit)
                                 fileMessage = "Processing audio…"
                                 previewPlayer?.stop()
                                 previewPlayer = null
+                                previewPaused = false
                                 try {
                                     val result = withContext(Dispatchers.IO) {
                                         AudioFileProcessor.decodeAndProcess(
@@ -575,6 +578,7 @@ private fun DigitalDelayApp(engine: AudioEngine, onMicToggle: (Boolean) -> Unit)
                                 val audio = processedAudio
                                 if (audio != null) {
                                     previewPlayer?.stop()
+                                    previewPaused = false
                                     fileMessage = "Starting preview…\n" +
                                         audio.decodedStats.display("DECODED") + "\n" +
                                         audio.processedStats.display("PROCESSED")
@@ -595,8 +599,23 @@ private fun DigitalDelayApp(engine: AudioEngine, onMicToggle: (Boolean) -> Unit)
                         ) { Text("PLAY PREVIEW") }
                         Button(
                             onClick = {
+                                if (previewPaused) {
+                                    previewPlayer?.resume()
+                                    previewPaused = false
+                                } else {
+                                    previewPlayer?.pause()
+                                    previewPaused = true
+                                }
+                            },
+                            enabled = previewPlayer != null,
+                            modifier = Modifier.weight(1f),
+                            colors = ButtonDefaults.buttonColors(containerColor = PanelRaised, contentColor = Accent)
+                        ) { Text(if (previewPaused) "RESUME" else "PAUSE") }
+                        Button(
+                            onClick = {
                                 previewPlayer?.stop()
                                 previewPlayer = null
+                                previewPaused = false
                                 fileMessage = "Preview stopped"
                             },
                             enabled = previewPlayer != null,
