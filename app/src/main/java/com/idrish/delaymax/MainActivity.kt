@@ -103,6 +103,7 @@ private fun DigitalDelayApp(engine: AudioEngine, onMicToggle: (Boolean) -> Unit)
     var feedback by remember { mutableFloatStateOf(0.25f) }
     var reverbMix by remember { mutableFloatStateOf(0.20f) }
     var reverbSize by remember { mutableFloatStateOf(0.65f) }
+    var reverbDecay by remember { mutableFloatStateOf(0.62f) }
     var leftDelayMs by remember { mutableFloatStateOf(200f) }
     var rightDelayMs by remember { mutableFloatStateOf(350f) }
     var compressorOn by remember { mutableStateOf(false) }
@@ -166,10 +167,10 @@ private fun DigitalDelayApp(engine: AudioEngine, onMicToggle: (Boolean) -> Unit)
         onDispose { previewPlayer?.stop() }
     }
 
-    LaunchedEffect(delayMode, delayMs, feedback, echoLevel, reverbMix, reverbSize, leftDelayMs, rightDelayMs, compressorOn, compressorAmount, noiseReduction, outputGain, eq60, eq230, eq910, eq3600, eq14000) {
+    LaunchedEffect(delayMode, delayMs, feedback, echoLevel, reverbMix, reverbSize, reverbDecay, leftDelayMs, rightDelayMs, compressorOn, compressorAmount, noiseReduction, outputGain, eq60, eq230, eq910, eq3600, eq14000) {
         engine.setDelay(delayMode, delayMs, feedback, echoLevel)
         engine.setDualDelay(leftDelayMs, rightDelayMs)
-        engine.setReverb(reverbSize, reverbMix)
+        engine.setReverb(reverbSize, reverbMix, reverbDecay)
         engine.setCompressor(compressorOn, compressorAmount)
         engine.setNoiseReduction(noiseReduction)
         engine.setOutputGain(outputGain)
@@ -205,6 +206,7 @@ private fun DigitalDelayApp(engine: AudioEngine, onMicToggle: (Boolean) -> Unit)
         feedback = preset.feedback
         echoLevel = preset.echoLevel
         reverbMix = preset.reverbMix
+        reverbDecay = preset.reverbDecay
         eq60 = preset.equalizer.hz60
         eq230 = preset.equalizer.hz230
         eq910 = preset.equalizer.hz910
@@ -221,6 +223,7 @@ private fun DigitalDelayApp(engine: AudioEngine, onMicToggle: (Boolean) -> Unit)
         echoLevel = style.echoLevel
         reverbMix = style.reverbMix
         reverbSize = style.roomSize
+        reverbDecay = style.reverbDecay
         compressorOn = style.compressorEnabled
         compressorAmount = style.compressorAmount
         eq60 = style.equalizer.hz60
@@ -307,6 +310,7 @@ private fun DigitalDelayApp(engine: AudioEngine, onMicToggle: (Boolean) -> Unit)
                 SectionPanel("REVERB") {
                     SliderControl("SIZE", percent(reverbSize), reverbSize, 0f..1f) { reverbSize = it }
                     SliderControl("MIX", percent(reverbMix), reverbMix, 0f..1f) { reverbMix = it }
+                    SliderControl("DECAY", percent(reverbDecay), reverbDecay, 0f..0.94f) { reverbDecay = it }
                 }
                 PresetQuickButtons(selectedPreset, ::applyVocalPreset)
                 SectionPanel("MASTER OUTPUT • LEVEL MONITOR") {
@@ -388,9 +392,9 @@ private fun DigitalDelayApp(engine: AudioEngine, onMicToggle: (Boolean) -> Unit)
                                     val result = withContext(Dispatchers.IO) {
                                         AudioFileProcessor.decodeAndProcess(
                                             context.contentResolver, uri, delayMs, feedback, echoLevel,
-                                            reverbSize, reverbMix,
+                                            reverbSize, reverbMix, reverbDecay,
                                             Equalizer(eq60, eq230, eq910, eq3600, eq14000),
-                                            compressorOn, compressorAmount
+                                            compressorOn, compressorAmount, noiseReduction
                                         )
                                     }
                                     processedAudio = result
