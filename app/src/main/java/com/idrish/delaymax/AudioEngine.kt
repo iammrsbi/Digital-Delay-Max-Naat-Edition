@@ -15,7 +15,7 @@ import kotlin.math.roundToInt
 
 /**
  * Mono microphone input with stereo output.
- * Signal path: Mic -> Dynamics -> 5-band EQ -> stereo Delay -> stereo Reverb -> Master Gain/Limiter -> Output.
+ * Signal path: Mic -> Dynamics -> EQ -> Dual Delay -> Ping Pong -> Hall Reverb -> Master Gain/Limiter -> Output.
  * Actual latency and available input effects vary by Android device and audio route.
  */
 class AudioEngine {
@@ -25,10 +25,29 @@ class AudioEngine {
     }
 
     val delayProcessor = DelayProcessor(SAMPLE_RATE)
+    val pingPongProcessor = DelayProcessor(SAMPLE_RATE)
     val reverbProcessor = ReverbProcessor(SAMPLE_RATE)
     private val rightReverbProcessor = ReverbProcessor(SAMPLE_RATE)
     val equalizerProcessor = EqualizerProcessor(SAMPLE_RATE)
     val dynamicsProcessor = DynamicsProcessor()
+
+    init {
+        delayProcessor.mode = DelayProcessor.Mode.DUAL
+        delayProcessor.leftDelayTimeMs = 320f
+        delayProcessor.rightDelayTimeMs = 450f
+        delayProcessor.feedback = 0.35f
+        delayProcessor.mix = 0.40f
+        pingPongProcessor.mode = DelayProcessor.Mode.PING_PONG
+        pingPongProcessor.delayTimeMs = 380f
+        pingPongProcessor.feedback = 0.30f
+        pingPongProcessor.mix = 0.40f
+        reverbProcessor.roomSize = 0.75f
+        rightReverbProcessor.roomSize = 0.75f
+        reverbProcessor.mix = 0.30f
+        rightReverbProcessor.mix = 0.30f
+        reverbProcessor.decaySeconds = 2.8f
+        rightReverbProcessor.decaySeconds = 2.8f
+    }
 
     private val running = AtomicBoolean(false)
     private var recorder: AudioRecord? = null
@@ -71,9 +90,28 @@ class AudioEngine {
         rightReverbProcessor.decay = decay
     }
 
-    fun setDualDelay(leftMs: Float, rightMs: Float) {
+    fun setDualDelay(leftMs: Float, rightMs: Float, feedback: Float = 0.35f, mix: Float = 0.40f) {
+        delayProcessor.mode = DelayProcessor.Mode.DUAL
         delayProcessor.leftDelayTimeMs = leftMs
         delayProcessor.rightDelayTimeMs = rightMs
+        delayProcessor.feedback = feedback
+        delayProcessor.mix = mix
+    }
+
+    fun setPingPong(delayMs: Float, feedback: Float, mix: Float) {
+        pingPongProcessor.mode = DelayProcessor.Mode.PING_PONG
+        pingPongProcessor.delayTimeMs = delayMs
+        pingPongProcessor.feedback = feedback
+        pingPongProcessor.mix = mix
+    }
+
+    fun setHallReverb(roomSize: Float, wetMix: Float, decaySeconds: Float) {
+        reverbProcessor.roomSize = roomSize
+        rightReverbProcessor.roomSize = roomSize
+        reverbProcessor.mix = wetMix
+        rightReverbProcessor.mix = wetMix
+        reverbProcessor.decaySeconds = decaySeconds
+        rightReverbProcessor.decaySeconds = decaySeconds
     }
 
     fun setDelay(mode: DelayProcessor.Mode, timeMs: Float, feedback: Float, mix: Float) {
@@ -86,10 +124,10 @@ class AudioEngine {
     fun setEqualizer(gains: Equalizer) = equalizerProcessor.setGains(gains)
 
     fun applyPreset(preset: VocalPreset) {
-        delayProcessor.mode = DelayProcessor.Mode.SINGLE
-        delayProcessor.delayTimeMs = preset.delayMs
-        delayProcessor.feedback = preset.feedback
-        delayProcessor.mix = preset.echoLevel
+        pingPongProcessor.mode = DelayProcessor.Mode.PING_PONG
+        pingPongProcessor.delayTimeMs = preset.delayMs
+        pingPongProcessor.feedback = preset.feedback
+        pingPongProcessor.mix = preset.echoLevel
         reverbProcessor.mix = preset.reverbMix
         rightReverbProcessor.mix = preset.reverbMix
         reverbProcessor.decay = preset.reverbDecay
@@ -173,6 +211,7 @@ class AudioEngine {
             val inputPcm = ShortArray(FRAMES_PER_BLOCK)
             val outputPcm = ShortArray(FRAMES_PER_BLOCK * 2)
             val stereo = FloatArray(2)
+            val pingPong = FloatArray(2)
             while (running.get()) {
                 val count = try {
                     input.read(inputPcm, 0, inputPcm.size, AudioRecord.READ_BLOCKING)
@@ -188,8 +227,9 @@ class AudioEngine {
                     sample = dynamicsProcessor.process(sample)
                     sample = equalizerProcessor.process(sample)
                     delayProcessor.processStereo(sample, sample, stereo)
-                    val left = softLimit(reverbProcessor.process(stereo[0]) * outputGain)
-                    val right = softLimit(rightReverbProcessor.process(stereo[1]) * outputGain)
+                    pingPongProcessor.processStereo(stereo[0], stereo[1], pingPong)
+                    val left = softLimit(reverbProcessor.process(pingPong[0]) * outputGain)
+                    val right = softLimit(rightReverbProcessor.process(pingPong[1]) * outputGain)
                     val peak = maxOf(abs(left), abs(right))
                     outputPeak = maxOf(outputPeak * 0.92f, peak)
                     outputPcm[i * 2] = toPcm16(left)
@@ -233,6 +273,7 @@ class AudioEngine {
         worker = null
         releaseAudioObjects()
         delayProcessor.reset()
+        pingPongProcessor.reset()
         reverbProcessor.reset()
         rightReverbProcessor.reset()
         equalizerProcessor.reset()
