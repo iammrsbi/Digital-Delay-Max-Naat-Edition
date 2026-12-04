@@ -41,14 +41,14 @@ import androidx.core.content.ContextCompat
 import kotlin.math.cos
 import kotlin.math.sin
 
-private val Night = Color(0xFF0A0A0A)
-private val Panel = Color(0xFF151515)
-private val PanelRaised = Color(0xFF202020)
-private val Accent = Color(0xFF16B9FF)
+private val Night = Color(0xFF050505)
+private val Panel = Color(0xFF11100D)
+private val PanelRaised = Color(0xFF242018)
+private val Accent = Color(0xFFFFB52E)
 private val MicOff = Color(0xFFB83232)
-private val Muted = Color(0xFF9A9A9A)
-private val Titanium = Color(0xFF252B33)
-private val NeonBlue = Color(0xFF16B9FF)
+private val Muted = Color(0xFFB6AA92)
+private val Titanium = Color(0xFF24211A)
+private val NeonBlue = Color(0xFFFFB52E)
 private val DelayModeRanges = linkedMapOf("S" to 50f, "M" to 200f, "L" to 800f, "Modulate" to 800f, "Analog" to 800f, "HOLD" to 800f)
 
 class MainActivity : ComponentActivity() {
@@ -338,7 +338,7 @@ private fun DigitalDelayApp(engine: AudioEngine, onMicToggle: (Boolean) -> Unit)
         when (selectedTab) {
             "Live" -> {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Button(onClick = { bypassOn = !bypassOn; engine.setBypass(bypassOn) }, modifier = Modifier.weight(1.35f).height(62.dp), shape = RoundedCornerShape(12.dp), colors = ButtonDefaults.buttonColors(containerColor = if (bypassOn) Color(0xFFFFB000) else Color(0xFF0B7FBD), contentColor = Color.Black)) { Text(if (bypassOn) "BYPASS ON" else "PEDAL BYPASS", fontWeight = FontWeight.Black) }
+                    Button(onClick = { bypassOn = !bypassOn; engine.setBypass(bypassOn) }, modifier = Modifier.weight(1.35f).height(62.dp), shape = RoundedCornerShape(12.dp), colors = ButtonDefaults.buttonColors(containerColor = if (bypassOn) Color(0xFFFFB000) else Accent, contentColor = Color.Black)) { Text(if (bypassOn) "BYPASS ON" else "PEDAL BYPASS", fontWeight = FontWeight.Black) }
                     Surface(modifier = Modifier.weight(1f).height(62.dp).pointerInput(screenLocked) { detectTapGestures(onLongPress = { screenLocked = !screenLocked }) }, shape = RoundedCornerShape(12.dp), color = if (screenLocked) Color(0xFF7A2D2D) else Titanium, border = androidx.compose.foundation.BorderStroke(1.dp, NeonBlue)) {
                         Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) { Text(if (screenLocked) "LOCKED" else "HOLD TO LOCK", color = Color.White, fontWeight = FontWeight.Bold); Text("SCREEN LOCK", color = NeonBlue, style = MaterialTheme.typography.labelSmall) }
                     }
@@ -492,6 +492,12 @@ private fun DigitalDelayApp(engine: AudioEngine, onMicToggle: (Boolean) -> Unit)
                         colors = ButtonDefaults.buttonColors(containerColor = PanelRaised, contentColor = Accent)
                     ) { Text("PICK AUDIO FILE") }
                     Text("Supported input: MP3, WAV, M4A/AAC and OGG where Android provides a decoder. Export: WAV only.", color = Muted, style = MaterialTheme.typography.bodySmall)
+                }
+                SectionPanel("ECHO CONTROLS • FILE MODE") {
+                    Text("These are linked to Live Pedal settings. Changes here also update Page 1.", color = Muted, style = MaterialTheme.typography.bodySmall)
+                    SliderControl("D.TIME", "${delayMs.toInt()} ms", delayMs, 1f..delayMaxMs) { delayMs = it }
+                    SliderControl("FEEDBACK", percent(feedback), feedback, 0f..0.9f) { feedback = it }
+                    SliderControl("E.LEVEL", percent(echoLevel), echoLevel, 0f..1f) { echoLevel = it }
                 }
                 SectionPanel("EFFECT PREVIEW") {
                     Text(
@@ -845,25 +851,20 @@ private fun DigitalRangeControl(
     modifier: Modifier = Modifier,
     onChange: (Float) -> Unit
 ) {
-    Row(
+    Column(
         modifier = modifier.padding(horizontal = 4.dp, vertical = 4.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(4.dp)
+        verticalArrangement = Arrangement.spacedBy(2.dp)
     ) {
-        Column(Modifier.weight(1f)) {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
             Text(label, color = Color.White, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.labelMedium)
             Text(valueLabel, color = Accent, fontWeight = FontWeight.ExtraBold, style = MaterialTheme.typography.titleMedium)
         }
-        Button(
-            onClick = { onChange((value - step).coerceIn(range.start, range.endInclusive)) },
-            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 2.dp),
-            colors = ButtonDefaults.buttonColors(containerColor = PanelRaised, contentColor = Accent)
-        ) { Text("−", style = MaterialTheme.typography.titleLarge) }
-        Button(
-            onClick = { onChange((value + step).coerceIn(range.start, range.endInclusive)) },
-            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 2.dp),
-            colors = ButtonDefaults.buttonColors(containerColor = PanelRaised, contentColor = Accent)
-        ) { Text("+", style = MaterialTheme.typography.titleLarge) }
+        Slider(
+            value = value,
+            onValueChange = onChange,
+            valueRange = range,
+            colors = SliderDefaults.colors(thumbColor = Accent, activeTrackColor = Accent, inactiveTrackColor = PanelRaised)
+        )
     }
 }
 
@@ -907,7 +908,12 @@ private fun SliderControl(
             Text(label, color = Color.White)
             Text(valueLabel, color = Accent, fontWeight = FontWeight.SemiBold)
         }
-        Slider(value = value, onValueChange = onChange, valueRange = range)
+        Slider(
+            value = value,
+            onValueChange = onChange,
+            valueRange = range,
+            colors = SliderDefaults.colors(thumbColor = Accent, activeTrackColor = Accent, inactiveTrackColor = PanelRaised)
+        )
     }
 }
 
