@@ -17,6 +17,7 @@ class DelayProcessor(private val sampleRate: Int = 48_000) {
     private var holdWriteIndex = 0
     private var holdStartIndex = 0
     private var holdReadIndex = 0
+    @Volatile private var holdRecordedSamples = 0
     private var holdLengthSamples = sampleRate * 800 / 1000
     private var analogLeft = 0f
     private var analogRight = 0f
@@ -24,15 +25,38 @@ class DelayProcessor(private val sampleRate: Int = 48_000) {
     @Volatile var holdActive: Boolean = false
         private set
 
-    /** Freeze/repeat exactly one current delay-time segment, not the full maximum buffer. */
+    /** Start a fresh recording window whose exact length is the selected delay period. */
+    @Synchronized fun beginHoldRecording(periodMs: Float) {
+        holdActive = false
+        holdLengthSamples = (periodMs * sampleRate / 1000f).roundToInt().coerceIn(1, holdCapacity)
+        holdLeft.fill(0f)
+        holdRight.fill(0f)
+        holdWriteIndex = 0
+        holdStartIndex = 0
+        holdReadIndex = 0
+        holdRecordedSamples = 0
+    }
+
+    @Synchronized fun isHoldReady(): Boolean = holdRecordedSamples >= holdLengthSamples
+
+    /** Freeze/repeat exactly one fully recorded delay-time segment, never the maximum buffer. */
     @Synchronized fun setHold(enabled: Boolean) {
         if (enabled && !holdActive) {
-            holdLengthSamples = (delayTimeMs * sampleRate / 1000f).roundToInt()
-                .coerceIn(1, holdCapacity)
+            if (holdRecordedSamples < holdLengthSamples) return
             holdStartIndex = (holdWriteIndex - holdLengthSamples + holdCapacity) % holdCapacity
             holdReadIndex = holdStartIndex
         }
         holdActive = enabled
+    }
+
+    @Synchronized fun stopHoldRecording() {
+        holdActive = false
+        holdRecordedSamples = 0
+        holdWriteIndex = 0
+        holdStartIndex = 0
+        holdReadIndex = 0
+        holdLeft.fill(0f)
+        holdRight.fill(0f)
     }
 
     @Volatile var mode: Mode = Mode.SINGLE
@@ -83,6 +107,7 @@ class DelayProcessor(private val sampleRate: Int = 48_000) {
                 holdLeft[holdWriteIndex] = left
                 holdRight[holdWriteIndex] = right
                 holdWriteIndex = (holdWriteIndex + 1) % holdCapacity
+                if (holdRecordedSamples < holdCapacity) holdRecordedSamples++
                 output[0] = left
                 output[1] = right
             } else {
@@ -171,6 +196,7 @@ class DelayProcessor(private val sampleRate: Int = 48_000) {
         holdWriteIndex = 0
         holdStartIndex = 0
         holdReadIndex = 0
+        holdRecordedSamples = 0
         holdActive = false
         analogLeft = 0f
         analogRight = 0f
