@@ -25,8 +25,10 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.font.FontWeight
@@ -41,14 +43,15 @@ import androidx.core.content.ContextCompat
 import kotlin.math.cos
 import kotlin.math.sin
 
-private val Night = Color(0xFF050A12)
-private val Panel = Color(0xFF0D1624)
-private val PanelRaised = Color(0xFF152438)
-private val Accent = Color(0xFF19C8FF)
-private val MicOff = Color(0xFFB83248)
-private val Muted = Color(0xFF8FA8BC)
-private val Titanium = Color(0xFF111D2B)
-private val NeonBlue = Color(0xFF19C8FF)
+private val Night = Color(0xFF030817)
+private val Panel = Color(0xFF0A1930)
+private val PanelRaised = Color(0xFF123653)
+private val Accent = Color(0xFF25E8FF)
+private val MicOff = Color(0xFFD83F69)
+private val Muted = Color(0xFF9AB8CE)
+private val Titanium = Color(0xFF10213D)
+private val NeonBlue = Color(0xFF25E8FF)
+private val IslamicGold = Color(0xFFF4C76B)
 private val DelayModeRanges = linkedMapOf("S" to 50f, "M" to 200f, "L" to 800f)
 
 class MainActivity : ComponentActivity() {
@@ -274,7 +277,7 @@ private fun DigitalDelayApp(engine: AudioEngine, onMicToggle: (Boolean) -> Unit)
 
     Column(
         modifier = Modifier.fillMaxSize()
-            .background(Night)
+            .background(Brush.verticalGradient(listOf(Color(0xFF020611), Color(0xFF071B34), Color(0xFF03101F))))
             .verticalScroll(rememberScrollState())
             .padding(horizontal = 10.dp, vertical = 8.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp)
@@ -283,7 +286,8 @@ private fun DigitalDelayApp(engine: AudioEngine, onMicToggle: (Boolean) -> Unit)
             modifier = Modifier.fillMaxWidth(),
             shape = RoundedCornerShape(20.dp),
             color = Titanium,
-            border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF19C8FF))
+            shadowElevation = 14.dp,
+            border = androidx.compose.foundation.BorderStroke(1.dp, IslamicGold.copy(alpha = 0.72f))
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 10.dp),
@@ -891,8 +895,9 @@ private fun CollapsiblePanel(
     var expanded by remember(title) { mutableStateOf(expandedByDefault) }
     Column(
         modifier = Modifier.fillMaxWidth()
-            .background(Color(0xFF101D2B), RoundedCornerShape(16.dp))
-            .border(1.dp, Color(0xFF203B52), RoundedCornerShape(16.dp))
+            .shadow(12.dp, RoundedCornerShape(16.dp))
+            .background(Brush.linearGradient(listOf(Color(0xFF173C5B), Color(0xFF0B1A31), Color(0xFF071326))), RoundedCornerShape(16.dp))
+            .border(1.dp, Color(0xFF25E8FF).copy(alpha = 0.65f), RoundedCornerShape(16.dp))
             .padding(horizontal = 12.dp, vertical = 7.dp),
         verticalArrangement = Arrangement.spacedBy(6.dp)
     ) {
@@ -913,7 +918,7 @@ private fun CollapsiblePanel(
 @Composable
 private fun SectionPanel(title: String, content: @Composable ColumnScope.() -> Unit) {
     Column(
-        modifier = Modifier.fillMaxWidth().background(Color(0xFF101D2B), RoundedCornerShape(18.dp)).border(1.dp, Color(0xFF24465E), RoundedCornerShape(18.dp)).padding(12.dp),
+        modifier = Modifier.fillMaxWidth().shadow(14.dp, RoundedCornerShape(18.dp)).background(Brush.linearGradient(listOf(Color(0xFF194567), Color(0xFF0B1B32), Color(0xFF071326))), RoundedCornerShape(18.dp)).border(1.dp, Color(0xFF25E8FF).copy(alpha = 0.7f), RoundedCornerShape(18.dp)).padding(12.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
         Text(title, color = Accent, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
