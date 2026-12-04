@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - main
+      - sound-styles-feature9
   workflow_dispatch:
 
 permissions:
