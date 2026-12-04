@@ -41,14 +41,14 @@ import androidx.core.content.ContextCompat
 import kotlin.math.cos
 import kotlin.math.sin
 
-private val Night = Color(0xFF050505)
-private val Panel = Color(0xFF11100D)
-private val PanelRaised = Color(0xFF242018)
-private val Accent = Color(0xFFFFB52E)
-private val MicOff = Color(0xFFB83232)
-private val Muted = Color(0xFFB6AA92)
-private val Titanium = Color(0xFF24211A)
-private val NeonBlue = Color(0xFFFFB52E)
+private val Night = Color(0xFF050A12)
+private val Panel = Color(0xFF0D1624)
+private val PanelRaised = Color(0xFF152438)
+private val Accent = Color(0xFF19C8FF)
+private val MicOff = Color(0xFFB83248)
+private val Muted = Color(0xFF8FA8BC)
+private val Titanium = Color(0xFF111D2B)
+private val NeonBlue = Color(0xFF19C8FF)
 private val DelayModeRanges = linkedMapOf("S" to 50f, "M" to 200f, "L" to 800f)
 
 class MainActivity : ComponentActivity() {
@@ -279,12 +279,27 @@ private fun DigitalDelayApp(engine: AudioEngine, onMicToggle: (Boolean) -> Unit)
             .padding(horizontal = 12.dp, vertical = 10.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
-        Text(
-            "DDM MAX  •  IDRISH",
-            color = Accent,
-            style = MaterialTheme.typography.titleLarge,
-            fontWeight = FontWeight.ExtraBold
-        )
+        Surface(
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(18.dp),
+            color = Panel,
+            border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF1D5572))
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text("DDM MAX", color = Color.White, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Black)
+                    Text("IDRISH  •  DIGITAL DELAY PROCESSOR", color = NeonBlue, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
+                }
+                Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                    Text(if (micOn) "● LIVE ACTIVE" else "● STANDBY", color = if (micOn) NeonBlue else Muted, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
+                    Text("HOLOGRAM X", color = Muted, style = MaterialTheme.typography.labelSmall)
+                }
+            }
+        }
 
         Button(
             onClick = {
@@ -717,12 +732,28 @@ private fun DigitalDelayApp(engine: AudioEngine, onMicToggle: (Boolean) -> Unit)
         ) {
             NavigationChip("1 • LIVE", selectedTab == "Live", Modifier.weight(1f)) { selectedTab = "Live" }
             Box {
-                OutlinedButton(
+                Surface(
                     onClick = { voiceMenuOpen = true },
                     enabled = selectedTab == "Live",
-                    contentPadding = PaddingValues(horizontal = 9.dp, vertical = 10.dp),
-                    colors = ButtonDefaults.outlinedButtonColors(contentColor = Accent, disabledContentColor = Muted)
-                ) { Text("VOICE  ▾", fontWeight = FontWeight.ExtraBold, style = MaterialTheme.typography.labelMedium) }
+                    modifier = Modifier.height(46.dp).widthIn(min = 104.dp, max = 150.dp),
+                    shape = RoundedCornerShape(12.dp),
+                    color = if (selectedTab == "Live") Color(0xFF102B40) else Panel,
+                    border = androidx.compose.foundation.BorderStroke(1.dp, if (selectedTab == "Live") NeonBlue else PanelRaised)
+                ) {
+                    Column(
+                        modifier = Modifier.fillMaxSize().padding(horizontal = 9.dp, vertical = 5.dp),
+                        verticalArrangement = Arrangement.Center
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+                            Text("VOICE", color = NeonBlue, fontWeight = FontWeight.Black, style = MaterialTheme.typography.labelSmall)
+                            Text("⌄", color = NeonBlue, fontWeight = FontWeight.Black)
+                        }
+                        Text(selectedPreset?.take(13) ?: "SELECT STYLE", color = Color.White, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.labelSmall, maxLines = 1)
+                        Box(Modifier.fillMaxWidth().height(2.dp).background(PanelRaised, RoundedCornerShape(2.dp))) {
+                            Box(Modifier.fillMaxWidth(if (selectedPreset == null) 0.18f else 1f).height(2.dp).background(NeonBlue, RoundedCornerShape(2.dp)))
+                        }
+                    }
+                }
                 DropdownMenu(expanded = voiceMenuOpen, onDismissRequest = { voiceMenuOpen = false }) {
                     PresetManager.naatKhawans.forEach { preset ->
                         DropdownMenuItem(
