@@ -2,6 +2,8 @@ package com.idrish.delaymax
 
 import android.content.Context
 import android.media.AudioAttributes
+import android.media.AudioDeviceInfo
+import android.media.AudioManager
 import android.media.AudioFormat
 import android.media.AudioRecord
 import android.media.AudioTrack
@@ -58,6 +60,8 @@ class AudioEngine {
 
     @Volatile var inputGain: Float = 1f
         set(value) { field = value.coerceIn(0.1f, 3f) }
+
+    @Volatile var preferredInputDeviceId: Int? = null
 
     @Volatile var outputGain: Float = 1.5f
         set(value) { field = value.coerceIn(0.5f, 3.0f) }
@@ -214,6 +218,12 @@ class AudioEngine {
         recorder = input
         player = output
         try {
+            preferredInputDeviceId?.let { preferredId ->
+                val audioManager = context.getSystemService(Context.AUDIO_SERVICE) as AudioManager
+                val preferredDevice = audioManager.getDevices(AudioManager.GET_DEVICES_INPUTS)
+                    .firstOrNull { it.id == preferredId }
+                if (preferredDevice != null) input.setPreferredDevice(preferredDevice)
+            }
             if (AcousticEchoCanceler.isAvailable()) {
                 echoCanceler = AcousticEchoCanceler.create(input.audioSessionId)?.apply { enabled = true }
             }
