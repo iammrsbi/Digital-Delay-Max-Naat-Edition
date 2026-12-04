@@ -159,7 +159,7 @@ private fun DigitalDelayApp(engine: AudioEngine, onMicToggle: (Boolean) -> Unit)
         engine.setReverb(reverbSize, reverbMix, reverbDecay)
         engine.setCompressor(compressorOn, compressorAmount)
         engine.setNoiseReduction(noiseReduction)
-        engine.setOutputGain(outputGain)
+        engine.outputGain = outputGain
         engine.setEqualizer(Equalizer(eq60, eq230, eq910, eq3600, eq14000))
     }
 
