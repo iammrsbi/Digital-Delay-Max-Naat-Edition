@@ -32,12 +32,16 @@ object AudioFileProcessor {
     fun decodeAndProcess(
         resolver: ContentResolver,
         uri: Uri,
-        delayMs: Float,
-        feedback: Float,
-        echoMix: Float,
+        leftDelayMs: Float,
+        rightDelayMs: Float,
+        dualFeedback: Float,
+        dualMix: Float,
+        pingPongDelayMs: Float,
+        pingPongFeedback: Float,
+        pingPongMix: Float,
         reverbSize: Float,
         reverbMix: Float,
-        reverbDecay: Float,
+        reverbDecaySeconds: Float,
         equalizer: Equalizer,
         compressorEnabled: Boolean,
         compressorAmount: Float,
@@ -50,16 +54,23 @@ object AudioFileProcessor {
         if (decoded.samples.isEmpty()) throw IOException("The selected audio file contains no audio")
 
         val format = decoded.format
-        val delay = DelayProcessor(format.sampleRate).apply {
-            mode = DelayProcessor.Mode.SINGLE
-            delayTimeMs = delayMs
-            this.feedback = feedback
-            mix = echoMix
+        val dualDelay = DelayProcessor(format.sampleRate).apply {
+            mode = DelayProcessor.Mode.DUAL
+            this.leftDelayTimeMs = leftDelayMs
+            this.rightDelayTimeMs = rightDelayMs
+            this.feedback = dualFeedback
+            mix = dualMix
+        }
+        val pingPong = DelayProcessor(format.sampleRate).apply {
+            mode = DelayProcessor.Mode.PING_PONG
+            delayTimeMs = pingPongDelayMs
+            feedback = pingPongFeedback
+            mix = pingPongMix
         }
         val reverbL = ReverbProcessor(format.sampleRate).apply {
             roomSize = reverbSize
             mix = reverbMix
-            decay = reverbDecay
+            decaySeconds = reverbDecaySeconds
         }
         val reverbR = ReverbProcessor(format.sampleRate).apply {
             roomSize = reverbSize
@@ -75,27 +86,21 @@ object AudioFileProcessor {
         }
 
         val source = decoded.samples
-        val result = FloatArray(source.size)
-        if (channels == 1) {
-            for (frame in source.indices) {
-                var sample = dynamics.process(source[frame])
-                sample = eqL.process(sample)
-                sample = delay.process(sample)
-                result[frame] = reverbL.process(sample)
-            }
-        } else {
-            val stereo = FloatArray(2)
-            for (frame in 0 until source.size / 2) {
-                val index = frame * 2
-                val left = eqL.process(dynamics.process(source[index]))
-                val right = eqR.process(dynamics.process(source[index + 1]))
-                delay.processStereo(left, right, stereo)
-                result[index] = reverbL.process(stereo[0])
-                result[index + 1] = reverbR.process(stereo[1])
-            }
+        val outputChannels = 2
+        val result = FloatArray((source.size / channels) * outputChannels)
+        val dual = FloatArray(2)
+        val ping = FloatArray(2)
+        for (frame in 0 until source.size / channels) {
+            val index = frame * channels
+            val inputLeft = eqL.process(dynamics.process(source[index]))
+            val inputRight = if (channels == 2) eqR.process(dynamics.process(source[index + 1])) else inputLeft
+            dualDelay.processStereo(inputLeft, inputRight, dual)
+            pingPong.processStereo(dual[0], dual[1], ping)
+            val outputIndex = frame * 2
+            result[outputIndex] = softLimit(reverbL.process(ping[0]) * outputGain)
+            result[outputIndex + 1] = softLimit(reverbR.process(ping[1]) * outputGain)
         }
-        for (i in result.indices) result[i] = softLimit(result[i] * outputGain)
-        return ProcessedAudio(format, result, decoded.durationSeconds)
+        return ProcessedAudio(AudioFormatInfo(format.sampleRate, outputChannels), result, decoded.durationSeconds)
     }
 
     private data class DecodedPcm(
