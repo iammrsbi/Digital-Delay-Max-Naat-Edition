@@ -1,21 +1,75 @@
 package com.idrish.delaymax
 
+import kotlin.math.roundToInt
+
+/** Sample-by-sample delay effects. Call processStereo from the audio thread only. */
 class DelayProcessor(private val sampleRate: Int = 48_000) {
-    private val ring = FloatArray(sampleRate * 2)
+    enum class Mode { SINGLE, DUAL, PING_PONG }
+
+    private val maxDelaySamples = sampleRate.coerceAtLeast(8) // 1000 ms
+    private val leftLine = FloatArray(maxDelaySamples + 1)
+    private val rightLine = FloatArray(maxDelaySamples + 1)
     private var writeIndex = 0
-    var delayTimeMs = 200f
+
+    @Volatile var mode: Mode = Mode.SINGLE
+    @Volatile var delayTimeMs: Float = 200f
         set(value) { field = value.coerceIn(0f, 1000f) }
-    var feedback = 0.25f
+    @Volatile var feedback: Float = 0.25f
         set(value) { field = value.coerceIn(0f, 0.90f) }
-    var echoLevel = 0.35f
+    @Volatile var mix: Float = 0.35f
         set(value) { field = value.coerceIn(0f, 1f) }
-    fun process(input: Float): Float {
-        val delaySamples = (delayTimeMs * sampleRate / 1000f).toInt().coerceIn(1, ring.size - 1)
-        val readIndex = (writeIndex - delaySamples + ring.size) % ring.size
-        val delayed = ring[readIndex]
-        ring[writeIndex] = (input + delayed * feedback).coerceIn(-1f, 1f)
-        writeIndex = (writeIndex + 1) % ring.size
-        return (input + delayed * echoLevel).coerceIn(-1f, 1f)
+    /** Second tap time is a proportion of the primary delay. */
+    @Volatile var secondTapRatio: Float = 0.5f
+        set(value) { field = value.coerceIn(0.1f, 0.95f) }
+
+    fun process(input: Float): Float = processStereo(input, input).first
+
+    fun processStereo(left: Float, right: Float): Pair<Float, Float> {
+        val delay1 = (delayTimeMs * sampleRate / 1000f).roundToInt().coerceIn(1, maxDelaySamples)
+        val delay2 = (delay1 * secondTapRatio).roundToInt().coerceIn(1, maxDelaySamples)
+        val read1 = wrap(writeIndex - delay1)
+        val read2 = wrap(writeIndex - delay2)
+        val delayedL = leftLine[read1]
+        val delayedR = rightLine[read1]
+        val tap2L = leftLine[read2]
+        val tap2R = rightLine[read2]
+
+        val wetL: Float
+        val wetR: Float
+        when (mode) {
+            Mode.SINGLE -> {
+                wetL = delayedL
+                wetR = delayedR
+                leftLine[writeIndex] = left + delayedL * feedback
+                rightLine[writeIndex] = right + delayedR * feedback
+            }
+            Mode.DUAL -> {
+                wetL = (delayedL + tap2L * 0.5f) * (2f / 3f)
+                wetR = (delayedR + tap2R * 0.5f) * (2f / 3f)
+                leftLine[writeIndex] = left + (delayedL + tap2L * 0.5f) * feedback
+                rightLine[writeIndex] = right + (delayedR + tap2R * 0.5f) * feedback
+            }
+            Mode.PING_PONG -> {
+                wetL = delayedR
+                wetR = delayedL
+                leftLine[writeIndex] = left + delayedR * feedback
+                rightLine[writeIndex] = right + delayedL * feedback
+            }
+        }
+
+        leftLine[writeIndex] = leftLine[writeIndex].coerceIn(-1.2f, 1.2f)
+        rightLine[writeIndex] = rightLine[writeIndex].coerceIn(-1.2f, 1.2f)
+        writeIndex = if (writeIndex + 1 == leftLine.size) 0 else writeIndex + 1
+        val dry = 1f - mix
+        return ((left * dry + wetL * mix).coerceIn(-1f, 1f)) to
+            ((right * dry + wetR * mix).coerceIn(-1f, 1f))
     }
-    fun reset() { ring.fill(0f); writeIndex = 0 }
+
+    private fun wrap(index: Int): Int = if (index < 0) index + leftLine.size else index
+
+    fun reset() {
+        leftLine.fill(0f)
+        rightLine.fill(0f)
+        writeIndex = 0
+    }
 }
