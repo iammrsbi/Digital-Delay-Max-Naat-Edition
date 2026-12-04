@@ -281,7 +281,6 @@ private fun DigitalDelayApp(engine: AudioEngine, onMicToggle: (Boolean) -> Unit)
                     SliderControl("FEEDBACK", percent(feedback), feedback, 0f..0.9f) { feedback = it }
                     Text("Echo alternates Left → Right → Left. Mix follows the ECHO control above.", color = Muted, style = MaterialTheme.typography.bodySmall)
                 }
-                }
                 SectionPanel("TAP TEMPO") {
                     Text(if (tapBpm > 0) "$tapBpm BPM  •  Delay ${delayMs.toInt()} ms" else "Tap in a steady rhythm to set delay time", color = Muted)
                     Button(onClick = ::registerTap, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = Accent, contentColor = Color.Black)) {
