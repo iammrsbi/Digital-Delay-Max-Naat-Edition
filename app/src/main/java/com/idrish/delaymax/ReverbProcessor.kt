@@ -8,7 +8,7 @@ class ReverbProcessor(sampleRate: Int = 48_000) {
 
     private val combLengthsMs = floatArrayOf(29.7f, 37.1f, 41.1f, 43.7f)
     private val combs = Array(combLengthsMs.size) { i ->
-        FloatArray((sampleRate * combLengthsMs[i] / 1000f).toInt().coerceAtLeast(1))
+        FloatArray((sampleRate * combLengthsMs[i] / 1000f * 2f).toInt().coerceAtLeast(2))
     }
     private val combIndices = IntArray(combs.size)
     private val allpassA = FloatArray((sampleRate * 0.005f).toInt().coerceAtLeast(1))
@@ -42,15 +42,17 @@ class ReverbProcessor(sampleRate: Int = 48_000) {
         for (i in combs.indices) {
             val line = combs[i]
             val index = combIndices[i]
-            val delayed = line[index]
-            val combSeconds = line.size.toFloat() / sampleRate.coerceAtLeast(1)
-            val roomScaledSeconds = combSeconds * (0.70f + roomSize * 0.60f)
-            val feedbackGain = exp(-6.907755f * roomScaledSeconds / decaySeconds).coerceIn(0f, 0.9995f)
+            val delaySamples = (sampleRate * combLengthsMs[i] / 1000f * (0.75f + roomSize * 1.25f))
+                .toInt().coerceIn(1, line.size - 1)
+            val readIndex = if (index >= delaySamples) index - delaySamples else index - delaySamples + line.size
+            val delayed = line[readIndex]
+            val combSeconds = delaySamples.toFloat() / sampleRate.coerceAtLeast(1)
+            val feedbackGain = exp(-6.907755f * combSeconds / decaySeconds).coerceIn(0f, 0.9995f)
             line[index] = (input + delayed * feedbackGain).coerceIn(-1.5f, 1.5f)
             combIndices[i] = if (index + 1 == line.size) 0 else index + 1
             sum += delayed
         }
-        var wet = sum * 0.25f
+        var wet = sum * 0.25f * (0.85f + roomSize * 0.30f)
 
         // Two low-cost all-pass diffusion stages reduce metallic comb ringing.
         val a = allpassA[allpassIndexA]
