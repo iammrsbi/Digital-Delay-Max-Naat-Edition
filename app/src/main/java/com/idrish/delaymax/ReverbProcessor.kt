@@ -3,7 +3,7 @@ package com.idrish.delaymax
 import kotlin.math.exp
 
 /** Lightweight Schroeder-style parallel feedback-delay reverb for real-time mono/stereo use. */
-class ReverbProcessor(sampleRate: Int = 48_000) {
+class ReverbProcessor(private val sampleRate: Int = 48_000) {
     enum class RoomPreset { SMALL_ROOM, MASJID_HALL, BIG_HALL }
 
     private val combLengthsMs = floatArrayOf(29.7f, 37.1f, 41.1f, 43.7f)
