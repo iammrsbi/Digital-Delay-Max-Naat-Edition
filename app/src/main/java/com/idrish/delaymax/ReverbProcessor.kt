@@ -4,7 +4,7 @@ import kotlin.math.exp
 
 /** Lightweight Schroeder-style parallel feedback-delay reverb for real-time mono/stereo use. */
 class ReverbProcessor(private val sampleRate: Int = 48_000) {
-    enum class RoomPreset { SMALL_ROOM, MASJID_HALL, BIG_HALL }
+    enum class RoomPreset { SMALL_ROOM, PLATE, MASJID_HALL, BIG_HALL }
 
     private val combLengthsMs = floatArrayOf(29.7f, 37.1f, 41.1f, 43.7f)
     private val combs = Array(combLengthsMs.size) { i ->
@@ -32,6 +32,7 @@ class ReverbProcessor(private val sampleRate: Int = 48_000) {
     fun applyPreset(preset: RoomPreset) {
         when (preset) {
             RoomPreset.SMALL_ROOM -> { roomSize = 0.20f; decay = 0.38f; mix = 0.16f }
+            RoomPreset.PLATE -> { roomSize = 0.48f; decay = 0.66f; mix = 0.42f }
             RoomPreset.MASJID_HALL -> { roomSize = 0.68f; decay = 0.72f; mix = 0.38f }
             RoomPreset.BIG_HALL -> { roomSize = 1.0f; decay = 0.86f; mix = 0.48f }
         }
