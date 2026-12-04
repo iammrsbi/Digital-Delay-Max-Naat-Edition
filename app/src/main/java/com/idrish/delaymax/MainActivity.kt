@@ -98,14 +98,16 @@ class MainActivity : ComponentActivity() {
 @Composable
 private fun DigitalDelayApp(engine: AudioEngine, onMicToggle: (Boolean) -> Unit) {
     var micOn by remember { mutableStateOf(false) }
-    var echoLevel by remember { mutableFloatStateOf(0.35f) }
-    var delayMs by remember { mutableFloatStateOf(200f) }
-    var feedback by remember { mutableFloatStateOf(0.25f) }
-    var reverbMix by remember { mutableFloatStateOf(0.20f) }
-    var reverbSize by remember { mutableFloatStateOf(0.65f) }
-    var reverbDecay by remember { mutableFloatStateOf(0.62f) }
-    var leftDelayMs by remember { mutableFloatStateOf(200f) }
-    var rightDelayMs by remember { mutableFloatStateOf(350f) }
+    var echoLevel by remember { mutableFloatStateOf(0.40f) }
+    var delayMs by remember { mutableFloatStateOf(380f) }
+    var feedback by remember { mutableFloatStateOf(0.30f) }
+    var reverbMix by remember { mutableFloatStateOf(0.30f) }
+    var reverbSize by remember { mutableFloatStateOf(0.75f) }
+    var reverbDecaySeconds by remember { mutableFloatStateOf(2.8f) }
+    var leftDelayMs by remember { mutableFloatStateOf(320f) }
+    var dualFeedback by remember { mutableFloatStateOf(0.35f) }
+    var dualMix by remember { mutableFloatStateOf(0.40f) }
+    var rightDelayMs by remember { mutableFloatStateOf(450f) }
     var compressorOn by remember { mutableStateOf(false) }
     var compressorAmount by remember { mutableFloatStateOf(0.5f) }
     var noiseReduction by remember { mutableFloatStateOf(0f) }
@@ -113,7 +115,6 @@ private fun DigitalDelayApp(engine: AudioEngine, onMicToggle: (Boolean) -> Unit)
     var outputPeak by remember { mutableFloatStateOf(0f) }
     var tapBpm by remember { mutableIntStateOf(0) }
     val tapTimes = remember { mutableStateListOf<Long>() }
-    var delayMode by remember { mutableStateOf(DelayProcessor.Mode.SINGLE) }
     var selectedTab by remember { mutableStateOf("Live") }
     var selectedPreset by remember { mutableStateOf<String?>(null) }
     var eq60 by remember { mutableFloatStateOf(0f) }
@@ -153,10 +154,10 @@ private fun DigitalDelayApp(engine: AudioEngine, onMicToggle: (Boolean) -> Unit)
         onDispose { previewPlayer?.stop() }
     }
 
-    LaunchedEffect(delayMode, delayMs, feedback, echoLevel, reverbMix, reverbSize, reverbDecay, leftDelayMs, rightDelayMs, compressorOn, compressorAmount, noiseReduction, outputGain, eq60, eq230, eq910, eq3600, eq14000) {
-        engine.setDelay(delayMode, delayMs, feedback, echoLevel)
-        engine.setDualDelay(leftDelayMs, rightDelayMs)
-        engine.setReverb(reverbSize, reverbMix, reverbDecay)
+    LaunchedEffect(delayMs, feedback, echoLevel, reverbMix, reverbSize, reverbDecaySeconds, leftDelayMs, rightDelayMs, dualFeedback, dualMix, compressorOn, compressorAmount, noiseReduction, outputGain, eq60, eq230, eq910, eq3600, eq14000) {
+        engine.setDualDelay(leftDelayMs, rightDelayMs, dualFeedback, dualMix)
+        engine.setPingPong(delayMs, feedback, echoLevel)
+        engine.setHallReverb(reverbSize, reverbMix, reverbDecaySeconds)
         engine.setCompressor(compressorOn, compressorAmount)
         engine.setNoiseReduction(noiseReduction)
         engine.outputGain = outputGain
@@ -187,12 +188,11 @@ private fun DigitalDelayApp(engine: AudioEngine, onMicToggle: (Boolean) -> Unit)
 
     fun applyVocalPreset(preset: VocalPreset) {
         selectedPreset = preset.name
-        delayMode = DelayProcessor.Mode.SINGLE
         delayMs = preset.delayMs
         feedback = preset.feedback
         echoLevel = preset.echoLevel
         reverbMix = preset.reverbMix
-        reverbDecay = preset.reverbDecay
+        reverbDecaySeconds = 0.4f + preset.reverbDecay * 3.3f
         eq60 = preset.equalizer.hz60
         eq230 = preset.equalizer.hz230
         eq910 = preset.equalizer.hz910
@@ -203,13 +203,12 @@ private fun DigitalDelayApp(engine: AudioEngine, onMicToggle: (Boolean) -> Unit)
 
     fun applySoundStyle(style: SoundStylePreset) {
         selectedPreset = style.name
-        delayMode = DelayProcessor.Mode.SINGLE
         delayMs = style.delayMs
         feedback = style.feedback
         echoLevel = style.echoLevel
         reverbMix = style.reverbMix
         reverbSize = style.roomSize
-        reverbDecay = style.reverbDecay
+        reverbDecaySeconds = 0.4f + style.reverbDecay * 3.3f
         compressorOn = style.compressorEnabled
         compressorAmount = style.compressorAmount
         eq60 = style.equalizer.hz60
@@ -271,20 +270,17 @@ private fun DigitalDelayApp(engine: AudioEngine, onMicToggle: (Boolean) -> Unit)
                     }
                 }
 
-                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text("DELAY MODE", color = Accent, fontWeight = FontWeight.Bold)
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        ModeChip("Single", delayMode == DelayProcessor.Mode.SINGLE, Modifier.weight(1f)) { delayMode = DelayProcessor.Mode.SINGLE }
-                        ModeChip("Dual", delayMode == DelayProcessor.Mode.DUAL, Modifier.weight(1f)) { delayMode = DelayProcessor.Mode.DUAL }
-                        ModeChip("Ping Pong", delayMode == DelayProcessor.Mode.PING_PONG, Modifier.weight(1f)) { delayMode = DelayProcessor.Mode.PING_PONG }
-                    }
+                SectionPanel("DUAL DELAY • INDEPENDENT CHANNELS") {
+                    SliderControl("LEFT DELAY", "${leftDelayMs.toInt()} ms", leftDelayMs, 1f..1000f) { leftDelayMs = it }
+                    SliderControl("RIGHT DELAY", "${rightDelayMs.toInt()} ms", rightDelayMs, 1f..1000f) { rightDelayMs = it }
+                    SliderControl("FEEDBACK", percent(dualFeedback), dualFeedback, 0f..0.9f) { dualFeedback = it }
+                    SliderControl("MIX", percent(dualMix), dualMix, 0f..1f) { dualMix = it }
                 }
-
-                if (delayMode == DelayProcessor.Mode.DUAL) {
-                    SectionPanel("DUAL DELAY • INDEPENDENT CHANNELS") {
-                        SliderControl("LEFT DELAY", "${leftDelayMs.toInt()} ms", leftDelayMs, 1f..1000f) { leftDelayMs = it }
-                        SliderControl("RIGHT DELAY", "${rightDelayMs.toInt()} ms", rightDelayMs, 1f..1000f) { rightDelayMs = it }
-                    }
+                SectionPanel("PING PONG • STEREO MOVEMENT") {
+                    SliderControl("DELAY", "${delayMs.toInt()} ms", delayMs, 1f..1000f) { delayMs = it }
+                    SliderControl("FEEDBACK", percent(feedback), feedback, 0f..0.9f) { feedback = it }
+                    Text("Echo alternates Left → Right → Left. Mix follows the ECHO control above.", color = Muted, style = MaterialTheme.typography.bodySmall)
+                }
                 }
                 SectionPanel("TAP TEMPO") {
                     Text(if (tapBpm > 0) "$tapBpm BPM  •  Delay ${delayMs.toInt()} ms" else "Tap in a steady rhythm to set delay time", color = Muted)
@@ -293,10 +289,11 @@ private fun DigitalDelayApp(engine: AudioEngine, onMicToggle: (Boolean) -> Unit)
                     }
                     TextButton(onClick = { tapTimes.clear(); tapBpm = 0 }) { Text("RESET TEMPO", color = Muted) }
                 }
-                SectionPanel("REVERB") {
-                    SliderControl("SIZE", percent(reverbSize), reverbSize, 0f..1f) { reverbSize = it }
-                    SliderControl("MIX", percent(reverbMix), reverbMix, 0f..1f) { reverbMix = it }
-                    SliderControl("DECAY", percent(reverbDecay), reverbDecay, 0f..0.94f) { reverbDecay = it }
+                SectionPanel("HALL REVERB • LAST IN CHAIN") {
+                    SliderControl("ROOM SIZE", percent(reverbSize), reverbSize, 0f..1f) { reverbSize = it }
+                    SliderControl("WET MIX", percent(reverbMix), reverbMix, 0f..1f) { reverbMix = it }
+                    Text("DRY MIX  ${((1f - reverbMix) * 100).toInt()}%", color = Muted, style = MaterialTheme.typography.bodySmall)
+                    SliderControl("DECAY", "${"%.1f".format(reverbDecaySeconds)} sec", reverbDecaySeconds, 0.5f..8f) { reverbDecaySeconds = it }
                 }
                 PresetQuickButtons(selectedPreset, ::applyVocalPreset)
                 SectionPanel("MASTER OUTPUT • LEVEL MONITOR") {
@@ -377,8 +374,8 @@ private fun DigitalDelayApp(engine: AudioEngine, onMicToggle: (Boolean) -> Unit)
                                 try {
                                     val result = withContext(Dispatchers.IO) {
                                         AudioFileProcessor.decodeAndProcess(
-                                            context.contentResolver, uri, delayMs, feedback, echoLevel,
-                                            reverbSize, reverbMix, reverbDecay,
+                                            context.contentResolver, uri, leftDelayMs, rightDelayMs, dualFeedback, dualMix,
+                                            delayMs, feedback, echoLevel, reverbSize, reverbMix, reverbDecaySeconds,
                                             Equalizer(eq60, eq230, eq910, eq3600, eq14000),
                                             compressorOn, compressorAmount, noiseReduction, outputGain
                                         )
@@ -394,7 +391,7 @@ private fun DigitalDelayApp(engine: AudioEngine, onMicToggle: (Boolean) -> Unit)
                         enabled = selectedAudioUri != null && !fileBusy,
                         modifier = Modifier.fillMaxWidth(),
                         colors = ButtonDefaults.buttonColors(containerColor = Accent, contentColor = Color.Black)
-                    ) { Text(if (fileBusy) "PROCESSING…" else "APPLY DELAY + ECHO + REVERB", fontWeight = FontWeight.Bold) }
+                    ) { Text(if (fileBusy) "PROCESSING…" else "APPLY FULL EFFECT CHAIN", fontWeight = FontWeight.Bold) }
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Button(
                             onClick = {
@@ -446,7 +443,7 @@ private fun DigitalDelayApp(engine: AudioEngine, onMicToggle: (Boolean) -> Unit)
                 NavigationChip(tab, selectedTab == tab, Modifier.weight(1f)) { selectedTab = tab }
             }
         }
-        Text("MIC → EQ → DELAY → REVERB → STEREO OUTPUT", color = Accent, style = MaterialTheme.typography.labelSmall)
+        Text("MIC → DUAL DELAY → PING PONG → HALL REVERB → STEREO OUTPUT", color = Accent, style = MaterialTheme.typography.labelSmall)
     }
 }
 
