@@ -3,6 +3,7 @@ package com.idrish.delaymax
 import android.Manifest
 import android.content.pm.PackageManager
 import android.os.Bundle
+import android.os.SystemClock
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
@@ -93,6 +94,14 @@ private fun DigitalDelayApp(engine: AudioEngine, onMicToggle: (Boolean) -> Unit)
     var delayMs by remember { mutableFloatStateOf(200f) }
     var feedback by remember { mutableFloatStateOf(0.25f) }
     var reverbMix by remember { mutableFloatStateOf(0.20f) }
+    var reverbSize by remember { mutableFloatStateOf(0.65f) }
+    var leftDelayMs by remember { mutableFloatStateOf(200f) }
+    var rightDelayMs by remember { mutableFloatStateOf(350f) }
+    var compressorOn by remember { mutableStateOf(false) }
+    var compressorAmount by remember { mutableFloatStateOf(0.5f) }
+    var noiseReduction by remember { mutableFloatStateOf(0f) }
+    var tapBpm by remember { mutableIntStateOf(0) }
+    val tapTimes = remember { mutableStateListOf<Long>() }
     var delayMode by remember { mutableStateOf(DelayProcessor.Mode.SINGLE) }
     var selectedTab by remember { mutableStateOf("Live") }
     var selectedPreset by remember { mutableStateOf<String?>(null) }
@@ -102,10 +111,27 @@ private fun DigitalDelayApp(engine: AudioEngine, onMicToggle: (Boolean) -> Unit)
     var eq3600 by remember { mutableFloatStateOf(0f) }
     var eq14000 by remember { mutableFloatStateOf(0f) }
 
-    LaunchedEffect(delayMode, delayMs, feedback, echoLevel, reverbMix, eq60, eq230, eq910, eq3600, eq14000) {
+    LaunchedEffect(delayMode, delayMs, feedback, echoLevel, reverbMix, reverbSize, leftDelayMs, rightDelayMs, compressorOn, compressorAmount, noiseReduction, eq60, eq230, eq910, eq3600, eq14000) {
         engine.setDelay(delayMode, delayMs, feedback, echoLevel)
-        engine.reverbProcessor.mix = reverbMix
+        engine.setDualDelay(leftDelayMs, rightDelayMs)
+        engine.setReverb(reverbSize, reverbMix)
+        engine.setCompressor(compressorOn, compressorAmount)
+        engine.setNoiseReduction(noiseReduction)
         engine.setEqualizer(Equalizer(eq60, eq230, eq910, eq3600, eq14000))
+    }
+
+    fun registerTap() {
+        val now = SystemClock.elapsedRealtime()
+        tapTimes.add(now)
+        while (tapTimes.size > 5) tapTimes.removeAt(0)
+        if (tapTimes.size >= 2) {
+            val intervals = tapTimes.zipWithNext { a, b -> b - a }.filter { it in 250L..2000L }
+            if (intervals.isNotEmpty()) {
+                val average = intervals.average()
+                tapBpm = (60_000.0 / average).toInt()
+                delayMs = (60_000.0 / tapBpm.coerceAtLeast(1)).toFloat().coerceIn(1f, 1000f)
+            }
+        }
     }
 
     fun applyVocalPreset(preset: VocalPreset) {
@@ -184,6 +210,23 @@ private fun DigitalDelayApp(engine: AudioEngine, onMicToggle: (Boolean) -> Unit)
                     }
                 }
 
+                if (delayMode == DelayProcessor.Mode.DUAL) {
+                    SectionPanel("DUAL DELAY • INDEPENDENT CHANNELS") {
+                        SliderControl("LEFT DELAY", "${leftDelayMs.toInt()} ms", leftDelayMs, 1f..1000f) { leftDelayMs = it }
+                        SliderControl("RIGHT DELAY", "${rightDelayMs.toInt()} ms", rightDelayMs, 1f..1000f) { rightDelayMs = it }
+                    }
+                }
+                SectionPanel("TAP TEMPO") {
+                    Text(if (tapBpm > 0) "$tapBpm BPM  •  Delay ${delayMs.toInt()} ms" else "Tap in a steady rhythm to set delay time", color = Muted)
+                    Button(onClick = ::registerTap, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = Accent, contentColor = Color.Black)) {
+                        Text("TAP TEMPO", fontWeight = FontWeight.ExtraBold)
+                    }
+                    TextButton(onClick = { tapTimes.clear(); tapBpm = 0 }) { Text("RESET TEMPO", color = Muted) }
+                }
+                SectionPanel("REVERB") {
+                    SliderControl("SIZE", percent(reverbSize), reverbSize, 0f..1f) { reverbSize = it }
+                    SliderControl("MIX", percent(reverbMix), reverbMix, 0f..1f) { reverbMix = it }
+                }
                 PresetQuickButtons(selectedPreset, ::applyVocalPreset)
             }
             "FX" -> {
@@ -193,6 +236,29 @@ private fun DigitalDelayApp(engine: AudioEngine, onMicToggle: (Boolean) -> Unit)
                     SliderControl("910 Hz", db(eq910), eq910, -12f..12f) { eq910 = it }
                     SliderControl("3.6 kHz", db(eq3600), eq3600, -12f..12f) { eq3600 = it }
                     SliderControl("14 kHz", db(eq14000), eq14000, -12f..12f) { eq14000 = it }
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Button(onClick = {
+                            eq60 = 5f; eq230 = 3f; eq910 = 0f; eq3600 = 0f; eq14000 = 0f
+                        }, modifier = Modifier.weight(1f), colors = ButtonDefaults.buttonColors(containerColor = Accent, contentColor = Color.Black)) {
+                            Text("BASS BOOST")
+                        }
+                        Button(onClick = {
+                            eq60 = -2f; eq230 = -1f; eq910 = 1.5f; eq3600 = 3f; eq14000 = 1.5f
+                        }, modifier = Modifier.weight(1f), colors = ButtonDefaults.buttonColors(containerColor = Accent, contentColor = Color.Black)) {
+                            Text("CLEAR VOICE")
+                        }
+                    }
+                }
+                SectionPanel("COMPRESSOR") {
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                        Text(if (compressorOn) "ON" else "OFF", color = if (compressorOn) Accent else Muted, fontWeight = FontWeight.Bold)
+                        Switch(checked = compressorOn, onCheckedChange = { compressorOn = it })
+                    }
+                    SliderControl("AMOUNT", percent(compressorAmount), compressorAmount, 0f..1f) { compressorAmount = it }
+                }
+                SectionPanel("NOISE REDUCTION") {
+                    SliderControl("ADAPTIVE REDUCTION", percent(noiseReduction), noiseReduction, 0f..1f) { noiseReduction = it }
+                    Text("Combines adaptive level-based attenuation with Android noise suppression when supported by the device.", color = Muted, style = MaterialTheme.typography.bodySmall)
                 }
             }
             "Presets" -> {
