@@ -108,6 +108,8 @@ private fun DigitalDelayApp(engine: AudioEngine, onMicToggle: (Boolean) -> Unit)
     var screenLocked by remember { mutableStateOf(false) }
     var bypassOn by remember { mutableStateOf(false) }
     var holdActive by remember { mutableStateOf(false) }
+    var holdRecording by remember { mutableStateOf(false) }
+    var holdReady by remember { mutableStateOf(false) }
     val delayMaxMs = DelayModeRanges[selectedDelayMode] ?: 800f
     var feedback by remember { mutableFloatStateOf(0.30f) }
     var reverbMix by remember { mutableFloatStateOf(0.30f) }
@@ -124,6 +126,7 @@ private fun DigitalDelayApp(engine: AudioEngine, onMicToggle: (Boolean) -> Unit)
     var outputGain by remember { mutableFloatStateOf(engine.outputGain) }
     var outputPeak by remember { mutableFloatStateOf(0f) }
     var tapBpm by remember { mutableIntStateOf(0) }
+    var tapDivision by remember { mutableStateOf("Quarter") }
     val tapTimes = remember { mutableStateListOf<Long>() }
     var selectedTab by remember { mutableStateOf("Live") }
     var selectedPreset by remember { mutableStateOf<String?>(null) }
@@ -184,6 +187,24 @@ private fun DigitalDelayApp(engine: AudioEngine, onMicToggle: (Boolean) -> Unit)
         outputPeak = 0f
     }
 
+    LaunchedEffect(holdRecording, micOn) {
+        while (holdRecording && micOn && !holdReady) {
+            holdReady = engine.isHoldReady()
+            if (!holdReady) delay(50)
+        }
+    }
+
+    fun updateDelayFromTap() {
+        if (tapBpm <= 0) return
+        val beatMs = 60_000f / tapBpm.coerceAtLeast(1)
+        val multiplier = when (tapDivision) {
+            "Dotted 8th" -> 0.75f
+            "Triplet" -> 2f / 3f
+            else -> 1f
+        }
+        delayMs = (beatMs * multiplier).coerceIn(1f, delayMaxMs)
+    }
+
     fun registerTap() {
         val now = SystemClock.elapsedRealtime()
         tapTimes.add(now)
@@ -193,7 +214,7 @@ private fun DigitalDelayApp(engine: AudioEngine, onMicToggle: (Boolean) -> Unit)
             if (intervals.isNotEmpty()) {
                 val average = intervals.average()
                 tapBpm = (60_000.0 / average).toInt()
-                delayMs = (60_000.0 / tapBpm.coerceAtLeast(1)).toFloat().coerceIn(1f, delayMaxMs)
+                updateDelayFromTap()
             }
         }
     }
@@ -281,15 +302,59 @@ private fun DigitalDelayApp(engine: AudioEngine, onMicToggle: (Boolean) -> Unit)
                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                                 rowModes.forEach { mode ->
                                     val selected = selectedDelayMode == mode
-                                    Button(onClick = { selectedDelayMode = mode; delayMs = delayMs.coerceIn(1f, DelayModeRanges.getValue(mode)); holdActive = false }, modifier = Modifier.weight(1f), contentPadding = PaddingValues(horizontal = 3.dp, vertical = 10.dp), colors = ButtonDefaults.buttonColors(containerColor = if (selected) NeonBlue else PanelRaised, contentColor = if (selected) Color.Black else Color.White)) { Text(when (mode) { "S" -> "S • SHORT"; "M" -> "M • MEDIUM ★"; "L" -> "L • LONG"; else -> mode }, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold) }
+                                    Button(onClick = { selectedDelayMode = mode; delayMs = delayMs.coerceIn(1f, DelayModeRanges.getValue(mode)); holdActive = false; holdRecording = false; holdReady = false; engine.stopHoldRecording() }, modifier = Modifier.weight(1f), contentPadding = PaddingValues(horizontal = 3.dp, vertical = 10.dp), colors = ButtonDefaults.buttonColors(containerColor = if (selected) NeonBlue else PanelRaised, contentColor = if (selected) Color.Black else Color.White)) { Text(when (mode) { "S" -> "S • SHORT"; "M" -> "M • MEDIUM ★"; "L" -> "L • LONG"; else -> mode }, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold) }
                                 }
                             }
                         }
                     }
-                    RotaryKnob("D.TIME", "${delayMs.toInt()} ms", delayMs, 1f..delayMaxMs, Modifier.fillMaxWidth()) { delayMs = it }
+                    DigitalRangeControl("D.TIME", "${delayMs.toInt()} ms", delayMs, 1f..delayMaxMs, maxOf(1f, delayMaxMs / 100f), Modifier.fillMaxWidth()) { delayMs = it }
                     if (selectedDelayMode == "HOLD") {
-                        Button(onClick = { holdActive = !holdActive; engine.setHold(holdActive) }, modifier = Modifier.fillMaxWidth().height(54.dp), colors = ButtonDefaults.buttonColors(containerColor = if (holdActive) Color(0xFFFFB000) else PanelRaised, contentColor = if (holdActive) Color.Black else NeonBlue)) { Text(if (holdActive) "HOLD ACTIVE • TAP TO STOP" else "RECORD / HOLD / REPEAT", fontWeight = FontWeight.ExtraBold) }
-                        Text("HOLD captures exactly one current D.TIME period (${delayMs.toInt()} ms) and repeats that segment without the unused maximum-buffer silence.", color = Muted, style = MaterialTheme.typography.bodySmall)
+                        SectionPanel("SHORT LOOP • RECORD / HOLD / REPEAT / STOP") {
+                            Text(
+                                when {
+                                    !micOn -> "Turn MIC ON before recording the loop"
+                                    holdActive -> "LOOP REPEATING • ${delayMs.toInt()} ms segment"
+                                    holdReady -> "ONE DELAY PERIOD RECORDED • READY TO REPEAT"
+                                    holdRecording -> "RECORDING • waiting for one full delay period"
+                                    else -> "Press RECORD, then HOLD / REPEAT"
+                                },
+                                color = if (holdReady || holdActive) Accent else Muted,
+                                style = MaterialTheme.typography.bodySmall
+                            )
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                Button(
+                                    onClick = {
+                                        holdActive = false
+                                        holdReady = false
+                                        holdRecording = true
+                                        engine.beginHoldRecording(delayMs)
+                                    },
+                                    enabled = micOn,
+                                    modifier = Modifier.weight(1f),
+                                    contentPadding = PaddingValues(horizontal = 4.dp, vertical = 10.dp),
+                                    colors = ButtonDefaults.buttonColors(containerColor = PanelRaised, contentColor = Accent)
+                                ) { Text("RECORD", fontWeight = FontWeight.Bold) }
+                                Button(
+                                    onClick = { engine.setHold(true); holdActive = true },
+                                    enabled = holdReady && !holdActive,
+                                    modifier = Modifier.weight(1.2f),
+                                    contentPadding = PaddingValues(horizontal = 4.dp, vertical = 10.dp),
+                                    colors = ButtonDefaults.buttonColors(containerColor = if (holdActive) Color(0xFFFFB000) else Accent, contentColor = Color.Black)
+                                ) { Text(if (holdActive) "REPEATING" else "HOLD / REPEAT", fontWeight = FontWeight.Bold) }
+                                Button(
+                                    onClick = {
+                                        engine.stopHoldRecording()
+                                        holdActive = false
+                                        holdRecording = false
+                                        holdReady = false
+                                    },
+                                    modifier = Modifier.weight(0.8f),
+                                    contentPadding = PaddingValues(horizontal = 4.dp, vertical = 10.dp),
+                                    colors = ButtonDefaults.buttonColors(containerColor = PanelRaised, contentColor = Color.White)
+                                ) { Text("STOP", fontWeight = FontWeight.Bold) }
+                            }
+                            Text("Only one complete D.TIME segment is repeated; the unused maximum buffer is never looped.", color = Muted, style = MaterialTheme.typography.bodySmall)
+                        }
                     }
                 }
                 Text("EFFECT CONTROLS", color = Muted, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
@@ -300,15 +365,20 @@ private fun DigitalDelayApp(engine: AudioEngine, onMicToggle: (Boolean) -> Unit)
                     verticalArrangement = Arrangement.spacedBy(20.dp)
                 ) {
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
-                        RotaryKnob("FEEDBACK", percent(feedback), feedback, 0f..0.9f, Modifier.weight(1f)) { feedback = it }
-                        RotaryKnob("E.LEVEL", percent(echoLevel), echoLevel, 0f..1f, Modifier.weight(1f)) { echoLevel = it }
+                        DigitalRangeControl("FEEDBACK", percent(feedback), feedback, 0f..0.9f, 0.05f, Modifier.weight(1f)) { feedback = it }
+                        DigitalRangeControl("E.LEVEL", percent(echoLevel), echoLevel, 0f..1f, 0.05f, Modifier.weight(1f)) { echoLevel = it }
                     }
                 }
 
                 
                 
                 SectionPanel("TAP TEMPO") {
-                    Text(if (tapBpm > 0) "$tapBpm BPM  •  Delay ${delayMs.toInt()} ms" else "Tap in a steady rhythm to set delay time", color = Muted)
+                    Text(if (tapBpm > 0) "$tapBpm BPM  •  ${tapDivision.uppercase()} • ${delayMs.toInt()} ms" else "Tap in a steady rhythm to set delay time", color = Muted)
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                        ModeChip("QUARTER", tapDivision == "Quarter", Modifier.weight(1f)) { tapDivision = "Quarter"; updateDelayFromTap() }
+                        ModeChip("DOTTED 8TH", tapDivision == "Dotted 8th", Modifier.weight(1f)) { tapDivision = "Dotted 8th"; updateDelayFromTap() }
+                        ModeChip("TRIPLET", tapDivision == "Triplet", Modifier.weight(1f)) { tapDivision = "Triplet"; updateDelayFromTap() }
+                    }
                     Button(onClick = ::registerTap, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = Accent, contentColor = Color.Black)) {
                         Text("TAP TEMPO", fontWeight = FontWeight.ExtraBold)
                     }
@@ -610,6 +680,38 @@ private fun SectionPanel(title: String, content: @Composable ColumnScope.() -> U
     ) {
         Text(title, color = Accent, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
         content()
+    }
+}
+
+@Composable
+private fun DigitalRangeControl(
+    label: String,
+    valueLabel: String,
+    value: Float,
+    range: ClosedFloatingPointRange<Float>,
+    step: Float,
+    modifier: Modifier = Modifier,
+    onChange: (Float) -> Unit
+) {
+    Row(
+        modifier = modifier.padding(horizontal = 4.dp, vertical = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(4.dp)
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text(label, color = Color.White, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.labelMedium)
+            Text(valueLabel, color = Accent, fontWeight = FontWeight.ExtraBold, style = MaterialTheme.typography.titleMedium)
+        }
+        Button(
+            onClick = { onChange((value - step).coerceIn(range.start, range.endInclusive)) },
+            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 2.dp),
+            colors = ButtonDefaults.buttonColors(containerColor = PanelRaised, contentColor = Accent)
+        ) { Text("−", style = MaterialTheme.typography.titleLarge) }
+        Button(
+            onClick = { onChange((value + step).coerceIn(range.start, range.endInclusive)) },
+            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 2.dp),
+            colors = ButtonDefaults.buttonColors(containerColor = PanelRaised, contentColor = Accent)
+        ) { Text("+", style = MaterialTheme.typography.titleLarge) }
     }
 }
 
