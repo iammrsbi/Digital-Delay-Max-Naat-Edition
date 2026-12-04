@@ -66,7 +66,8 @@ object AudioFileProcessor {
             roomSize = reverbSize
             mix = reverbMix
         }
-        val eq = EqualizerProcessor(format.sampleRate).apply { setGains(equalizer) }
+        val eqL = EqualizerProcessor(format.sampleRate).apply { setGains(equalizer) }
+        val eqR = EqualizerProcessor(format.sampleRate).apply { setGains(equalizer) }
         val dynamics = DynamicsProcessor().apply {
             this.compressorEnabled = compressorEnabled
             this.compressorAmount = compressorAmount
@@ -84,8 +85,8 @@ object AudioFileProcessor {
             val stereo = FloatArray(2)
             for (frame in 0 until decoded.frames) {
                 val index = frame * 2
-                val left = eq.process(dynamics.process(source[index]))
-                val right = eq.process(dynamics.process(source[index + 1]))
+                val left = eqL.process(dynamics.process(source[index]))
+                val right = eqR.process(dynamics.process(source[index + 1]))
                 delay.processStereo(left, right, stereo)
                 result[index] = reverbL.process(stereo[0])
                 result[index + 1] = reverbR.process(stereo[1])
