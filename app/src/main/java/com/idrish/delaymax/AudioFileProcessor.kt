@@ -128,7 +128,14 @@ object AudioFileProcessor {
             val extractor = MediaExtractor()
             var decoder: MediaCodec? = null
             try {
-                extractor.setDataSource(descriptor.fileDescriptor, descriptor.startOffset, descriptor.length)
+                // Some document providers expose a valid file descriptor but report UNKNOWN_LENGTH (-1).
+                // Passing that negative length to the ranged overload can make MediaExtractor reject
+                // otherwise playable audio files. Use the descriptor overload for unknown-length sources.
+                if (descriptor.length >= 0L) {
+                    extractor.setDataSource(descriptor.fileDescriptor, descriptor.startOffset, descriptor.length)
+                } else {
+                    extractor.setDataSource(descriptor.fileDescriptor)
+                }
                 var trackIndex = -1
                 var inputFormat: MediaFormat? = null
                 for (i in 0 until extractor.trackCount) {
