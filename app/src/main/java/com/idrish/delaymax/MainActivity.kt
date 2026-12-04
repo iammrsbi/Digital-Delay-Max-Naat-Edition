@@ -301,23 +301,80 @@ private fun DigitalDelayApp(engine: AudioEngine, onMicToggle: (Boolean) -> Unit)
             }
         }
 
-        Button(
-            onClick = {
-                micOn = !micOn
-                onMicToggle(micOn)
-            },
-            modifier = Modifier.fillMaxWidth().height(48.dp),
-            shape = RoundedCornerShape(18.dp),
-            colors = ButtonDefaults.buttonColors(
-                containerColor = if (micOn) Accent else MicOff,
-                contentColor = if (micOn) Color.Black else Color.White
-            )
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically
         ) {
-            Text(
-                if (micOn) "●  MIC ON" else "●  MIC OFF",
-                style = MaterialTheme.typography.headlineSmall,
-                fontWeight = FontWeight.ExtraBold
-            )
+            Button(
+                onClick = {
+                    micOn = !micOn
+                    onMicToggle(micOn)
+                },
+                modifier = Modifier.weight(1.35f).height(58.dp),
+                shape = RoundedCornerShape(14.dp),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = if (micOn) Accent else MicOff,
+                    contentColor = if (micOn) Color.Black else Color.White
+                ),
+                contentPadding = PaddingValues(horizontal = 8.dp)
+            ) {
+                Text(
+                    if (micOn) "●  LIVE MIC ON" else "●  LIVE MIC OFF",
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.ExtraBold,
+                    maxLines = 1
+                )
+            }
+
+            Box(modifier = Modifier.weight(1f)) {
+                Surface(
+                    onClick = { voiceMenuOpen = true },
+                    enabled = selectedTab == "Live",
+                    modifier = Modifier.fillMaxWidth().height(58.dp),
+                    shape = RoundedCornerShape(14.dp),
+                    color = Panel,
+                    border = androidx.compose.foundation.BorderStroke(1.dp, NeonBlue)
+                ) {
+                    Column(
+                        modifier = Modifier.fillMaxSize().padding(horizontal = 10.dp, vertical = 6.dp),
+                        verticalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text("VOICE", color = NeonBlue, fontWeight = FontWeight.Black, style = MaterialTheme.typography.labelMedium)
+                            Text("▾", color = NeonBlue, fontWeight = FontWeight.Black)
+                        }
+                        Text(
+                            selectedPreset ?: "SELECT NAAT KHAWAN",
+                            color = Color.White,
+                            fontWeight = FontWeight.Bold,
+                            style = MaterialTheme.typography.labelSmall,
+                            maxLines = 1
+                        )
+                        Box(Modifier.fillMaxWidth().height(3.dp).background(PanelRaised, RoundedCornerShape(3.dp))) {
+                            Box(
+                                Modifier.fillMaxWidth(if (selectedPreset == null) 0.12f else 1f)
+                                    .height(3.dp).background(NeonBlue, RoundedCornerShape(3.dp))
+                            )
+                        }
+                    }
+                }
+                DropdownMenu(expanded = voiceMenuOpen, onDismissRequest = { voiceMenuOpen = false }) {
+                    PresetManager.naatKhawans.forEach { preset ->
+                        DropdownMenuItem(
+                            text = { Text(preset.name) },
+                            onClick = {
+                                applyVocalPreset(preset)
+                                voiceMenuOpen = false
+                            }
+                        )
+                    }
+                }
+            }
         }
 
         if (selectedTab == "Live") {
@@ -731,41 +788,6 @@ private fun DigitalDelayApp(engine: AudioEngine, onMicToggle: (Boolean) -> Unit)
             verticalAlignment = Alignment.CenterVertically
         ) {
             NavigationChip("1 • LIVE", selectedTab == "Live", Modifier.weight(1f)) { selectedTab = "Live" }
-            Box {
-                Surface(
-                    onClick = { voiceMenuOpen = true },
-                    enabled = selectedTab == "Live",
-                    modifier = Modifier.height(46.dp).widthIn(min = 104.dp, max = 150.dp),
-                    shape = RoundedCornerShape(12.dp),
-                    color = if (selectedTab == "Live") Color(0xFF102B40) else Panel,
-                    border = androidx.compose.foundation.BorderStroke(1.dp, if (selectedTab == "Live") NeonBlue else PanelRaised)
-                ) {
-                    Column(
-                        modifier = Modifier.fillMaxSize().padding(horizontal = 9.dp, vertical = 5.dp),
-                        verticalArrangement = Arrangement.Center
-                    ) {
-                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
-                            Text("VOICE", color = NeonBlue, fontWeight = FontWeight.Black, style = MaterialTheme.typography.labelSmall)
-                            Text("⌄", color = NeonBlue, fontWeight = FontWeight.Black)
-                        }
-                        Text(selectedPreset?.take(13) ?: "SELECT STYLE", color = Color.White, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.labelSmall, maxLines = 1)
-                        Box(Modifier.fillMaxWidth().height(2.dp).background(PanelRaised, RoundedCornerShape(2.dp))) {
-                            Box(Modifier.fillMaxWidth(if (selectedPreset == null) 0.18f else 1f).height(2.dp).background(NeonBlue, RoundedCornerShape(2.dp)))
-                        }
-                    }
-                }
-                DropdownMenu(expanded = voiceMenuOpen, onDismissRequest = { voiceMenuOpen = false }) {
-                    PresetManager.naatKhawans.forEach { preset ->
-                        DropdownMenuItem(
-                            text = { Text(preset.name) },
-                            onClick = {
-                                applyVocalPreset(preset)
-                                voiceMenuOpen = false
-                            }
-                        )
-                    }
-                }
-            }
             NavigationChip("2 • FILE & EFFECTS", selectedTab == "Files", Modifier.weight(1f)) { selectedTab = "Files" }
         }
         Text(if (selectedTab == "Live") "LIVE PEDAL  •  MIC → DELAY → STEREO OUTPUT" else "FILE PROCESSOR  •  EFFECTS → WAV EXPORT", color = Accent, style = MaterialTheme.typography.labelSmall)
