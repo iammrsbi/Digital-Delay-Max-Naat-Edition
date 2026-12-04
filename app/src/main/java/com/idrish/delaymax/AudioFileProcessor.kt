@@ -32,7 +32,8 @@ object AudioFileProcessor {
         equalizer: Equalizer,
         compressorEnabled: Boolean,
         compressorAmount: Float,
-        noiseReduction: Float
+        noiseReduction: Float,
+        outputGain: Float
     ): ProcessedAudio {
         val bytes = resolver.openInputStream(uri)?.use { input ->
             val output = java.io.ByteArrayOutputStream()
@@ -68,6 +69,7 @@ object AudioFileProcessor {
         val reverbR = ReverbProcessor(format.sampleRate).apply {
             roomSize = reverbSize
             mix = reverbMix
+            decay = reverbDecay
         }
         val eqL = EqualizerProcessor(format.sampleRate).apply { setGains(equalizer) }
         val eqR = EqualizerProcessor(format.sampleRate).apply { setGains(equalizer) }
@@ -96,7 +98,17 @@ object AudioFileProcessor {
                 result[index + 1] = reverbR.process(stereo[1])
             }
         }
+        for (i in result.indices) {
+            result[i] = softLimit(result[i] * outputGain)
+        }
         return ProcessedAudio(format, result, decoded.durationSeconds)
+    }
+
+    private fun softLimit(sample: Float): Float {
+        val magnitude = kotlin.math.abs(sample)
+        if (magnitude <= 0.88f) return sample
+        val limited = 0.88f + 0.12f * (1f - kotlin.math.exp(-((magnitude - 0.88f) / 0.12f)))
+        return (if (sample < 0f) -limited else limited).coerceIn(-0.999f, 0.999f)
     }
 
     fun encode(audio: ProcessedAudio, mp3: Boolean): ByteArray {
