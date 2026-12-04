@@ -64,6 +64,20 @@ class AudioEngine {
 
     @Volatile var outputPeak: Float = 0f
         private set
+    @Volatile private var effectsBypassed: Boolean = false
+
+    fun setBypass(enabled: Boolean) { effectsBypassed = enabled }
+
+    fun setHold(enabled: Boolean) { pingPongProcessor.setHold(enabled) }
+
+    fun setPedalMode(modeName: String) {
+        pingPongProcessor.mode = when (modeName) {
+            "Modulate" -> DelayProcessor.Mode.MODULATE
+            "Analog" -> DelayProcessor.Mode.ANALOG
+            "HOLD" -> DelayProcessor.Mode.HOLD
+            else -> DelayProcessor.Mode.PING_PONG
+        }
+    }
 
 
     @Volatile var noiseSuppressorEnabled: Boolean = true
@@ -228,8 +242,8 @@ class AudioEngine {
                     sample = equalizerProcessor.process(sample)
                     delayProcessor.processStereo(sample, sample, stereo)
                     pingPongProcessor.processStereo(stereo[0], stereo[1], pingPong)
-                    val left = softLimit(reverbProcessor.process(pingPong[0]) * outputGain)
-                    val right = softLimit(rightReverbProcessor.process(pingPong[1]) * outputGain)
+                    val left = if (effectsBypassed) softLimit(sample * outputGain) else softLimit(reverbProcessor.process(pingPong[0]) * outputGain)
+                    val right = if (effectsBypassed) softLimit(sample * outputGain) else softLimit(rightReverbProcessor.process(pingPong[1]) * outputGain)
                     val peak = maxOf(abs(left), abs(right))
                     outputPeak = maxOf(outputPeak * 0.92f, peak)
                     outputPcm[i * 2] = toPcm16(left)
