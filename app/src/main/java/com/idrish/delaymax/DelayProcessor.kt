@@ -76,10 +76,11 @@ class DelayProcessor(private val sampleRate: Int = 48_000) {
                 rightLine[writeIndex] = right + delayedR * feedback
             }
             Mode.DUAL -> {
-                wetL = (delayedL + tap2L * 0.5f) * (2f / 3f)
-                wetR = (delayedR + tap2R * 0.5f) * (2f / 3f)
-                leftLine[writeIndex] = left + (delayedL + tap2L * 0.5f) * feedback
-                rightLine[writeIndex] = right + (delayedR + tap2R * 0.5f) * feedback
+                // Independent left/right delay taps: one distinct time per channel.
+                wetL = delayedL
+                wetR = delayedR
+                leftLine[writeIndex] = left + delayedL * feedback
+                rightLine[writeIndex] = right + delayedR * feedback
             }
             Mode.PING_PONG -> {
                 // Mono mic is fed into the left delay line; feedback crosses to the right,
