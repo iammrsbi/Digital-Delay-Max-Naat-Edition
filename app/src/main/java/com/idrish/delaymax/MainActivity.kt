@@ -32,7 +32,7 @@ class MainActivity : ComponentActivity() {
         setContent {
             MaterialTheme {
                 Surface(Modifier.fillMaxSize(), color = Night) {
-                    LiveScreen { enabled ->
+                    LiveScreen(audioEngine!!) { enabled ->
                         if (enabled) {
                             val granted = ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
                             if (granted) audioEngine?.start(this) else permission.launch(Manifest.permission.RECORD_AUDIO)
@@ -42,6 +42,7 @@ class MainActivity : ComponentActivity() {
             }
         }
     }
+
     override fun onDestroy() {
         audioEngine?.release()
         audioEngine = null
@@ -50,40 +51,90 @@ class MainActivity : ComponentActivity() {
 }
 
 @Composable
-private fun LiveScreen(onMicToggle: (Boolean) -> Unit) {
+private fun LiveScreen(engine: AudioEngine, onMicToggle: (Boolean) -> Unit) {
     var micOn by remember { mutableStateOf(false) }
     var echo by remember { mutableFloatStateOf(0.35f) }
-    var delay by remember { mutableFloatStateOf(0.20f) }
+    var delayMs by remember { mutableFloatStateOf(200f) }
     var feedback by remember { mutableFloatStateOf(0.25f) }
     var reverb by remember { mutableFloatStateOf(0.20f) }
     var tab by remember { mutableStateOf("Live") }
-    Column(Modifier.fillMaxSize().background(Night).padding(20.dp), verticalArrangement = Arrangement.spacedBy(15.dp)) {
+    var delayMode by remember { mutableStateOf(DelayProcessor.Mode.SINGLE) }
+
+    // Keep DSP parameters in sync with the controls, including before the mic starts.
+    LaunchedEffect(delayMode, delayMs, feedback, echo, reverb) {
+        engine.setDelay(delayMode, delayMs, feedback, echo)
+        engine.reverbProcessor.mix = reverb
+    }
+
+    Column(
+        Modifier.fillMaxSize().background(Night).padding(20.dp),
+        verticalArrangement = Arrangement.spacedBy(15.dp)
+    ) {
         Text("DIGITAL DELAY MAX", color = Accent, style = MaterialTheme.typography.titleLarge)
         Text("NAAT EDITION • LIVE VOCAL PROCESSOR", color = Color.LightGray)
         Button(
             onClick = { micOn = !micOn; onMicToggle(micOn) },
             modifier = Modifier.fillMaxWidth(),
             shape = RoundedCornerShape(18.dp),
-            colors = ButtonDefaults.buttonColors(containerColor = if (micOn) Accent else Panel, contentColor = if (micOn) Color.Black else Color.White)
+            colors = ButtonDefaults.buttonColors(
+                containerColor = if (micOn) Accent else Panel,
+                contentColor = if (micOn) Color.Black else Color.White
+            )
         ) { Text(if (micOn) "MIC ON" else "MIC OFF") }
-        SliderControl("Echo Level", echo) { echo = it }
-        SliderControl("Delay Time", delay) { delay = it }
-        SliderControl("Feedback", feedback) { feedback = it }
-        SliderControl("Reverb Mix", reverb) { reverb = it }
+
+        Text("Delay Type", color = Color.White)
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            DelayModeButton("Single", delayMode == DelayProcessor.Mode.SINGLE, Modifier.weight(1f)) { delayMode = DelayProcessor.Mode.SINGLE }
+            DelayModeButton("Dual", delayMode == DelayProcessor.Mode.DUAL, Modifier.weight(1f)) { delayMode = DelayProcessor.Mode.DUAL }
+            DelayModeButton("Ping Pong", delayMode == DelayProcessor.Mode.PING_PONG, Modifier.weight(1f)) { delayMode = DelayProcessor.Mode.PING_PONG }
+        }
+        SliderControl("Delay Time", "${delayMs.toInt()} ms", delayMs, 0f, 1000f) { delayMs = it }
+        SliderControl("Feedback", "${(feedback * 100).toInt()}%", feedback, 0f, 0.9f) { feedback = it }
+        SliderControl("Delay Mix", "${(echo * 100).toInt()}%", echo, 0f, 1f) { echo = it }
+        SliderControl("Reverb Mix", "${(reverb * 100).toInt()}%", reverb, 0f, 1f) { reverb = it }
+
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
             listOf("Live", "FX", "Presets", "Files").forEach { name ->
-                Button(onClick = { tab = name }, colors = ButtonDefaults.buttonColors(containerColor = if (tab == name) Accent else Panel, contentColor = if (tab == name) Color.Black else Color.White)) { Text(name) }
+                Button(
+                    onClick = { tab = name },
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = if (tab == name) Accent else Panel,
+                        contentColor = if (tab == name) Color.Black else Color.White
+                    )
+                ) { Text(name) }
             }
         }
-        Text("Selected: " + tab, color = Color.LightGray)
-        Text("Initial UI scaffold — DSP and file workflows are next.", color = Color.Gray)
+        Text("Selected: $tab", color = Color.LightGray)
+        Text("Audio chain: MIC → 5-BAND EQ → DELAY → REVERB → OUTPUT", color = Accent)
+        Text("Headphones recommended to prevent speaker-to-mic feedback.", color = Color.Gray)
     }
 }
 
 @Composable
-private fun SliderControl(label: String, value: Float, onChange: (Float) -> Unit) {
+private fun DelayModeButton(label: String, selected: Boolean, modifier: Modifier, onClick: () -> Unit) {
+    Button(
+        onClick = onClick,
+        modifier = modifier,
+        colors = ButtonDefaults.buttonColors(
+            containerColor = if (selected) Accent else Panel,
+            contentColor = if (selected) Color.Black else Color.White
+        )
+    ) { Text(label) }
+}
+
+@Composable
+private fun SliderControl(
+    label: String,
+    valueLabel: String,
+    value: Float,
+    valueRange: ClosedFloatingPointRange<Float>,
+    onChange: (Float) -> Unit
+) {
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        Text(label + "  " + (value * 100).toInt() + "%", color = Color.White)
-        Slider(value = value, onValueChange = onChange)
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+            Text(label, color = Color.White)
+            Text(valueLabel, color = Accent)
+        }
+        Slider(value = value, onValueChange = onChange, valueRange = valueRange)
     }
 }
