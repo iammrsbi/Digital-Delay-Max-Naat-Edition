@@ -159,7 +159,7 @@ private fun DigitalDelayApp(engine: AudioEngine, onMicToggle: (Boolean) -> Unit)
         }
     }
 
-    DisposableEffect(Unit) {
+    DisposableEffect(previewPlayer) {
         onDispose { previewPlayer?.stop() }
     }
 
