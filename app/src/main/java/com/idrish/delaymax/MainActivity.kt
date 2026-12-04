@@ -380,7 +380,9 @@ private fun DigitalDelayApp(engine: AudioEngine, onMicToggle: (Boolean) -> Unit)
                                         )
                                     }
                                     processedAudio = result
-                                    fileMessage = "Processed ${"%.1f".format(result.durationSeconds)} seconds • Ready to preview/export"
+                                    fileMessage = "Processed ${"%.1f".format(result.durationSeconds)} sec • Ready\n" +
+                                        result.decodedStats.display("DECODED") + "\n" +
+                                        result.processedStats.display("PROCESSED")
                                 } catch (error: Exception) {
                                     processedAudio = null
                                     fileMessage = "Processing failed: ${error.message ?: "unsupported audio"}"
@@ -397,8 +399,18 @@ private fun DigitalDelayApp(engine: AudioEngine, onMicToggle: (Boolean) -> Unit)
                                 val audio = processedAudio
                                 if (audio != null) {
                                     previewPlayer?.stop()
-                                    previewPlayer = PcmPreviewPlayer(audio.format.sampleRate, audio.format.channels, audio.samples).also { it.play() }
-                                    fileMessage = "Playing processed preview"
+                                    fileMessage = "Starting preview…\n" +
+                                        audio.decodedStats.display("DECODED") + "\n" +
+                                        audio.processedStats.display("PROCESSED")
+                                    try {
+                                        previewPlayer = PcmPreviewPlayer(
+                                            audio.format.sampleRate, audio.format.channels, audio.samples
+                                        ) { diagnostic ->
+                                            scope.launch { fileMessage = fileMessage + "\n" + diagnostic }
+                                        }.also { it.play() }
+                                    } catch (error: Exception) {
+                                        fileMessage = "AudioTrack initialization failed: ${error.javaClass.simpleName}: ${error.message}"
+                                    }
                                 }
                             },
                             enabled = processedAudio != null && !fileBusy,
