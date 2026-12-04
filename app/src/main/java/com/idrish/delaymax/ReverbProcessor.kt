@@ -1,5 +1,7 @@
 package com.idrish.delaymax
 
+import kotlin.math.exp
+
 /** Lightweight Schroeder-style parallel feedback-delay reverb for real-time mono/stereo use. */
 class ReverbProcessor(sampleRate: Int = 48_000) {
     enum class RoomPreset { SMALL_ROOM, MASJID_HALL, BIG_HALL }
@@ -17,7 +19,13 @@ class ReverbProcessor(sampleRate: Int = 48_000) {
     @Volatile var roomSize: Float = 0.65f
         set(value) { field = value.coerceIn(0f, 1f) }
     @Volatile var decay: Float = 0.62f
-        set(value) { field = value.coerceIn(0f, 0.94f) }
+        set(value) {
+            field = value.coerceIn(0f, 0.94f)
+            decaySeconds = 0.4f + field * 3.3f
+        }
+    /** Target RT60 decay time in seconds, used by the Hall reverb mode. */
+    @Volatile var decaySeconds: Float = 2.45f
+        set(value) { field = value.coerceIn(0.2f, 8f) }
     @Volatile var mix: Float = 0.20f
         set(value) { field = value.coerceIn(0f, 1f) }
 
@@ -30,12 +38,13 @@ class ReverbProcessor(sampleRate: Int = 48_000) {
     }
 
     fun process(input: Float): Float {
-        val feedbackGain = (decay * (0.45f + roomSize * 0.48f)).coerceIn(0f, 0.94f)
         var sum = 0f
         for (i in combs.indices) {
             val line = combs[i]
             val index = combIndices[i]
             val delayed = line[index]
+            val combSeconds = line.size.toFloat() / sampleRate.coerceAtLeast(1)
+            val feedbackGain = exp(-6.907755f * combSeconds / decaySeconds).coerceIn(0f, 0.9995f)
             line[index] = (input + delayed * feedbackGain).coerceIn(-1.5f, 1.5f)
             combIndices[i] = if (index + 1 == line.size) 0 else index + 1
             sum += delayed
