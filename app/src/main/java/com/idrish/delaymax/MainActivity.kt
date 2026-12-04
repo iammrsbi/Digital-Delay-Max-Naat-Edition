@@ -49,7 +49,7 @@ private val MicOff = Color(0xFFB83232)
 private val Muted = Color(0xFFB6AA92)
 private val Titanium = Color(0xFF24211A)
 private val NeonBlue = Color(0xFFFFB52E)
-private val DelayModeRanges = linkedMapOf("S" to 50f, "M" to 200f, "L" to 800f, "Modulate" to 800f, "Analog" to 800f, "HOLD" to 800f)
+private val DelayModeRanges = linkedMapOf("S" to 50f, "M" to 200f, "L" to 800f)
 
 class MainActivity : ComponentActivity() {
     private var audioEngine: AudioEngine? = null
@@ -349,7 +349,7 @@ private fun DigitalDelayApp(engine: AudioEngine, onMicToggle: (Boolean) -> Unit)
                 SectionPanel("DD-6 MODE SELECTOR • D.TIME RANGE") {
                     Text("Selected: $selectedDelayMode  •  D.TIME 1–${delayMaxMs.toInt()} ms", color = NeonBlue, fontWeight = FontWeight.Bold)
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        listOf(listOf("S", "M", "L"), listOf("Modulate", "Analog", "HOLD")).forEach { rowModes ->
+                        listOf(listOf("S", "M", "L")).forEach { rowModes ->
                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                                 rowModes.forEach { mode ->
                                     val selected = selectedDelayMode == mode
@@ -359,7 +359,7 @@ private fun DigitalDelayApp(engine: AudioEngine, onMicToggle: (Boolean) -> Unit)
                         }
                     }
                     DigitalRangeControl("D.TIME", "${delayMs.toInt()} ms", delayMs, 1f..delayMaxMs, maxOf(1f, delayMaxMs / 100f), Modifier.fillMaxWidth()) { delayMs = it }
-                    if (selectedDelayMode == "HOLD") {
+                    if (selectedDelayMode != "HOLD") {
                         SectionPanel("SHORT LOOP • RECORD / HOLD / REPEAT / STOP") {
                             Text(
                                 when {
