@@ -6,26 +6,36 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
+import kotlin.math.cos
+import kotlin.math.sin
 
-private val Night = Color(0xFF0B100D)
-private val Panel = Color(0xFF19231C)
-private val PanelRaised = Color(0xFF222E25)
-private val Accent = Color(0xFF63E879)
-private val MicOff = Color(0xFFE34B4B)
-private val Muted = Color(0xFFAAB6AC)
+private val Night = Color(0xFF0A0A0A)
+private val Panel = Color(0xFF151515)
+private val PanelRaised = Color(0xFF202020)
+private val Accent = Color(0xFF00FF88)
+private val MicOff = Color(0xFFB83232)
+private val Muted = Color(0xFF9A9A9A)
 
 class MainActivity : ComponentActivity() {
     private var audioEngine: AudioEngine? = null
@@ -114,45 +124,66 @@ private fun DigitalDelayApp(engine: AudioEngine, onMicToggle: (Boolean) -> Unit)
     }
 
     Column(
-        modifier = Modifier.fillMaxSize().background(Night).verticalScroll(rememberScrollState())
-            .padding(horizontal = 18.dp, vertical = 20.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp)
+        modifier = Modifier.fillMaxSize()
+            .background(Night)
+            .verticalScroll(rememberScrollState())
+            .padding(horizontal = 18.dp, vertical = 18.dp),
+        verticalArrangement = Arrangement.spacedBy(18.dp)
     ) {
-        Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-            Text("DIGITAL DELAY MAX", color = Accent, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.ExtraBold)
-            Text("NAAT EDITION  •  LIVE VOCAL PROCESSOR", color = Muted, style = MaterialTheme.typography.labelMedium)
-        }
+        Text(
+            "DIGITAL DELAY MAX",
+            color = Accent,
+            style = MaterialTheme.typography.headlineSmall,
+            fontWeight = FontWeight.ExtraBold
+        )
 
-        // Main microphone control: red means OFF, green means ON.
         Button(
             onClick = {
                 micOn = !micOn
                 onMicToggle(micOn)
             },
-            modifier = Modifier.fillMaxWidth().height(76.dp),
-            shape = RoundedCornerShape(20.dp),
+            modifier = Modifier.fillMaxWidth().height(82.dp),
+            shape = RoundedCornerShape(18.dp),
             colors = ButtonDefaults.buttonColors(
                 containerColor = if (micOn) Accent else MicOff,
-                contentColor = Color.White
+                contentColor = if (micOn) Color.Black else Color.White
             )
         ) {
-            Text(if (micOn) "●  MIC ON" else "●  MIC OFF", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+            Text(
+                if (micOn) "●  MIC ON" else "●  MIC OFF",
+                style = MaterialTheme.typography.headlineSmall,
+                fontWeight = FontWeight.ExtraBold
+            )
         }
 
         when (selectedTab) {
             "Live" -> {
-                SectionPanel("LIVE CONTROLS") {
-                    SliderControl("Echo Level", percent(echoLevel), echoLevel, 0f..1f) { echoLevel = it }
-                    SliderControl("Delay Time", "${delayMs.toInt()} ms", delayMs, 0f..1000f) { delayMs = it }
-                    SliderControl("Feedback", percent(feedback), feedback, 0f..0.9f) { feedback = it }
-                    SliderControl("Reverb Mix", percent(reverbMix), reverbMix, 0f..1f) { reverbMix = it }
-                    Text("Delay mode", color = Muted)
+                Text("EFFECT CONTROLS", color = Muted, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
+                Column(
+                    modifier = Modifier.fillMaxWidth()
+                        .background(Panel, RoundedCornerShape(22.dp))
+                        .padding(vertical = 18.dp, horizontal = 8.dp),
+                    verticalArrangement = Arrangement.spacedBy(20.dp)
+                ) {
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
+                        RotaryKnob("DELAY", "${delayMs.toInt()} ms", delayMs, 0f..1000f, Modifier.weight(1f)) { delayMs = it }
+                        RotaryKnob("FEEDBACK", percent(feedback), feedback, 0f..0.9f, Modifier.weight(1f)) { feedback = it }
+                    }
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
+                        RotaryKnob("ECHO", percent(echoLevel), echoLevel, 0f..1f, Modifier.weight(1f)) { echoLevel = it }
+                        RotaryKnob("REVERB", percent(reverbMix), reverbMix, 0f..1f, Modifier.weight(1f)) { reverbMix = it }
+                    }
+                }
+
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text("DELAY MODE", color = Accent, fontWeight = FontWeight.Bold)
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         ModeChip("Single", delayMode == DelayProcessor.Mode.SINGLE, Modifier.weight(1f)) { delayMode = DelayProcessor.Mode.SINGLE }
                         ModeChip("Dual", delayMode == DelayProcessor.Mode.DUAL, Modifier.weight(1f)) { delayMode = DelayProcessor.Mode.DUAL }
                         ModeChip("Ping Pong", delayMode == DelayProcessor.Mode.PING_PONG, Modifier.weight(1f)) { delayMode = DelayProcessor.Mode.PING_PONG }
                     }
                 }
+
                 PresetQuickButtons(selectedPreset, ::applyVocalPreset)
             }
             "FX" -> {
@@ -162,10 +193,6 @@ private fun DigitalDelayApp(engine: AudioEngine, onMicToggle: (Boolean) -> Unit)
                     SliderControl("910 Hz", db(eq910), eq910, -12f..12f) { eq910 = it }
                     SliderControl("3.6 kHz", db(eq3600), eq3600, -12f..12f) { eq3600 = it }
                     SliderControl("14 kHz", db(eq14000), eq14000, -12f..12f) { eq14000 = it }
-                }
-                SectionPanel("REVERB SPACE") {
-                    Text("Choose a room character from the preset buttons. Room size and decay are set by presets.", color = Muted)
-                    PresetQuickButtons(selectedPreset, ::applyVocalPreset)
                 }
             }
             "Presets" -> {
@@ -183,19 +210,98 @@ private fun DigitalDelayApp(engine: AudioEngine, onMicToggle: (Boolean) -> Unit)
         }
 
         Row(
-            modifier = Modifier.fillMaxWidth().background(Panel, RoundedCornerShape(16.dp)).padding(6.dp),
+            modifier = Modifier.fillMaxWidth()
+                .background(Panel, RoundedCornerShape(16.dp))
+                .padding(6.dp),
             horizontalArrangement = Arrangement.spacedBy(4.dp)
         ) {
             listOf("Live", "FX", "Presets", "Files").forEach { tab ->
-                NavigationChip(
-                    label = tab,
-                    selected = selectedTab == tab,
-                    modifier = Modifier.weight(1f)
-                ) { selectedTab = tab }
+                NavigationChip(tab, selectedTab == tab, Modifier.weight(1f)) { selectedTab = tab }
             }
         }
-        Text("SIGNAL: MIC → EQ → DELAY → REVERB → STEREO OUTPUT", color = Accent, style = MaterialTheme.typography.labelSmall)
-        Text("Headphones recommended during live monitoring to reduce acoustic feedback.", color = Muted, style = MaterialTheme.typography.bodySmall)
+        Text("MIC → EQ → DELAY → REVERB → STEREO OUTPUT", color = Accent, style = MaterialTheme.typography.labelSmall)
+    }
+}
+
+@Composable
+private fun RotaryKnob(
+    label: String,
+    valueLabel: String,
+    value: Float,
+    range: ClosedFloatingPointRange<Float>,
+    modifier: Modifier = Modifier,
+    onValueChange: (Float) -> Unit
+) {
+    val currentValue by rememberUpdatedState(value)
+    val currentOnValueChange by rememberUpdatedState(onValueChange)
+    val progress = ((value - range.start) / (range.endInclusive - range.start)).coerceIn(0f, 1f)
+
+    Column(
+        modifier = modifier.padding(horizontal = 4.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(7.dp)
+    ) {
+        Text(label, color = Color.White, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.labelLarge)
+        Canvas(
+            modifier = Modifier.size(124.dp)
+                .pointerInput(range) {
+                    detectDragGestures { change, dragAmount ->
+                        change.consume()
+                        val span = range.endInclusive - range.start
+                        val next = (currentValue - dragAmount.y * span / 220f).coerceIn(range.start, range.endInclusive)
+                        currentOnValueChange(next)
+                    }
+                }
+        ) {
+            val c = Offset(size.width / 2f, size.height / 2f)
+            val radius = size.minDimension * 0.39f
+            drawCircle(color = Color(0xFF303030), radius = radius + 9.dp.toPx(), center = c)
+            drawCircle(color = Color(0xFF101010), radius = radius, center = c)
+            drawArc(
+                color = Color(0xFF454545),
+                startAngle = 135f,
+                sweepAngle = 270f,
+                useCenter = false,
+                topLeft = Offset(c.x - radius - 5.dp.toPx(), c.y - radius - 5.dp.toPx()),
+                size = androidx.compose.ui.geometry.Size((radius + 5.dp.toPx()) * 2f, (radius + 5.dp.toPx()) * 2f),
+                style = androidx.compose.ui.graphics.drawscope.Stroke(width = 5.dp.toPx(), cap = StrokeCap.Round)
+            )
+            drawArc(
+                color = Accent,
+                startAngle = 135f,
+                sweepAngle = 270f * progress,
+                useCenter = false,
+                topLeft = Offset(c.x - radius - 5.dp.toPx(), c.y - radius - 5.dp.toPx()),
+                size = androidx.compose.ui.geometry.Size((radius + 5.dp.toPx()) * 2f, (radius + 5.dp.toPx()) * 2f),
+                style = androidx.compose.ui.graphics.drawscope.Stroke(width = 5.dp.toPx(), cap = StrokeCap.Round)
+            )
+            for (i in 0..10) {
+                val angle = Math.toRadians((135.0 + i * 27.0))
+                val inner = radius + 13.dp.toPx()
+                val outer = radius + 18.dp.toPx()
+                drawLine(
+                    color = if (i / 10f <= progress) Accent else Color(0xFF666666),
+                    start = Offset(c.x + cos(angle).toFloat() * inner, c.y + sin(angle).toFloat() * inner),
+                    end = Offset(c.x + cos(angle).toFloat() * outer, c.y + sin(angle).toFloat() * outer),
+                    strokeWidth = 2.dp.toPx(),
+                    cap = StrokeCap.Round
+                )
+            }
+            val pointerAngle = Math.toRadians(135.0 + 270.0 * progress)
+            drawLine(
+                color = Accent,
+                start = c,
+                end = Offset(
+                    c.x + cos(pointerAngle).toFloat() * radius * 0.72f,
+                    c.y + sin(pointerAngle).toFloat() * radius * 0.72f
+                ),
+                strokeWidth = 4.dp.toPx(),
+                cap = StrokeCap.Round
+            )
+            drawCircle(color = Color(0xFF3A3A3A), radius = 5.dp.toPx(), center = c)
+        }
+        Text(valueLabel, color = Accent, fontWeight = FontWeight.ExtraBold, style = MaterialTheme.typography.titleMedium)
+        Text("DRAG TO ADJUST", color = Muted, style = MaterialTheme.typography.labelSmall)
     }
 }
 
@@ -263,9 +369,36 @@ private fun NavigationChip(label: String, selected: Boolean, modifier: Modifier,
 @Composable
 private fun PresetQuickButtons(selected: String?, onSelect: (VocalPreset) -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text("ONE-TOUCH VOCAL PRESETS", color = Accent, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
-        PresetManager.presets.forEach { preset ->
-            PresetCard(preset, selected == preset.name) { onSelect(preset) }
+        Text("VOCAL PRESETS", color = Accent, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            PresetManager.presets.take(2).forEach { preset ->
+                PresetButton(preset, selected == preset.name, Modifier.weight(1f)) { onSelect(preset) }
+            }
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            PresetManager.presets.drop(2).forEach { preset ->
+                PresetButton(preset, selected == preset.name, Modifier.weight(1f)) { onSelect(preset) }
+            }
+        }
+    }
+}
+
+@Composable
+private fun PresetButton(preset: VocalPreset, selected: Boolean, modifier: Modifier, onClick: () -> Unit) {
+    Surface(
+        onClick = onClick,
+        modifier = modifier.height(54.dp),
+        shape = RoundedCornerShape(14.dp),
+        color = if (selected) Accent else PanelRaised,
+        border = androidx.compose.foundation.BorderStroke(1.dp, if (selected) Accent else Color(0xFF3A3A3A))
+    ) {
+        Box(contentAlignment = Alignment.Center) {
+            Text(
+                preset.name.uppercase(),
+                color = if (selected) Color.Black else Color.White,
+                fontWeight = FontWeight.Bold,
+                style = MaterialTheme.typography.labelLarge
+            )
         }
     }
 }
@@ -276,7 +409,7 @@ private fun PresetCard(preset: VocalPreset, selected: Boolean, onClick: () -> Un
         onClick = onClick,
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(14.dp),
-        color = if (selected) Color(0xFF263D2B) else PanelRaised,
+        color = if (selected) Color(0xFF123A29) else PanelRaised,
         border = if (selected) androidx.compose.foundation.BorderStroke(1.dp, Accent) else null
     ) {
         Row(
