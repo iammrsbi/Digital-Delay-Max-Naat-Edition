@@ -123,6 +123,7 @@ private fun DigitalDelayApp(engine: AudioEngine, onMicToggle: (Boolean) -> Unit)
     val delayMaxMs = DelayModeRanges[selectedDelayMode] ?: 800f
     var feedback by remember { mutableFloatStateOf(0.30f) }
     var reverbMix by remember { mutableFloatStateOf(0.30f) }
+    var reverbTypeLabel by remember { mutableStateOf("HALL") }
     var reverbSize by remember { mutableFloatStateOf(0.75f) }
     var reverbDecaySeconds by remember { mutableFloatStateOf(2.8f) }
     var leftDelayMs by remember { mutableFloatStateOf(320f) }
@@ -244,6 +245,7 @@ private fun DigitalDelayApp(engine: AudioEngine, onMicToggle: (Boolean) -> Unit)
         echoLevel = preset.echoLevel
         reverbMix = preset.reverbMix
         reverbSize = preset.roomSize
+        reverbTypeLabel = preset.reverbTypeLabel
         reverbDecaySeconds = 0.4f + preset.reverbDecay * 3.3f
         eq60 = preset.equalizer.hz60
         eq230 = preset.equalizer.hz230
@@ -684,7 +686,7 @@ private fun DigitalDelayApp(engine: AudioEngine, onMicToggle: (Boolean) -> Unit)
                                     SliderControl("FEEDBACK", percent(feedback), feedback, 0f..0.9f) { feedback = it }
                                     Text("Echo alternates Left → Right → Left. Mix follows the ECHO control above.", color = Muted, style = MaterialTheme.typography.bodySmall)
                                 }
-                CollapsiblePanel("HALL REVERB • LAST IN CHAIN") {
+                CollapsiblePanel("$reverbTypeLabel REVERB • LAST IN CHAIN") {
                                     SliderControl("ROOM SIZE", percent(reverbSize), reverbSize, 0f..1f) { reverbSize = it }
                                     SliderControl("WET MIX", percent(reverbMix), reverbMix, 0f..1f) { reverbMix = it }
                                     Text("DRY MIX  ${((1f - reverbMix) * 100).toInt()}%", color = Muted, style = MaterialTheme.typography.bodySmall)
