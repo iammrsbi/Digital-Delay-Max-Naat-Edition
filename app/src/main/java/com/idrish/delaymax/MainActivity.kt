@@ -105,6 +105,7 @@ private fun DigitalDelayApp(engine: AudioEngine, onMicToggle: (Boolean) -> Unit)
     val context = LocalContext.current
     var micOn by remember { mutableStateOf(false) }
     var inputMenuOpen by remember { mutableStateOf(false) }
+    var voiceMenuOpen by remember { mutableStateOf(false) }
     var selectedInputDeviceId by remember { mutableStateOf<Int?>(null) }
     var selectedInputDeviceName by remember { mutableStateOf("AUTO DETECT") }
     val availableInputDevices = remember(context) {
@@ -241,6 +242,7 @@ private fun DigitalDelayApp(engine: AudioEngine, onMicToggle: (Boolean) -> Unit)
         feedback = preset.feedback
         echoLevel = preset.echoLevel
         reverbMix = preset.reverbMix
+        reverbSize = preset.roomSize
         reverbDecaySeconds = 0.4f + preset.reverbDecay * 3.3f
         eq60 = preset.equalizer.hz60
         eq230 = preset.equalizer.hz230
@@ -301,35 +303,51 @@ private fun DigitalDelayApp(engine: AudioEngine, onMicToggle: (Boolean) -> Unit)
         }
 
         if (selectedTab == "Live") {
-            Box(Modifier.fillMaxWidth()) {
-                OutlinedButton(
-                    onClick = { inputMenuOpen = true },
-                    modifier = Modifier.fillMaxWidth(),
-                    colors = ButtonDefaults.outlinedButtonColors(contentColor = Accent)
-                ) { Text("MIC INPUT • $selectedInputDeviceName") }
-                DropdownMenu(expanded = inputMenuOpen, onDismissRequest = { inputMenuOpen = false }) {
-                    DropdownMenuItem(
-                        text = { Text("AUTO DETECTION") },
-                        onClick = {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.weight(1f)) {
+                    OutlinedButton(
+                        onClick = { inputMenuOpen = true },
+                        modifier = Modifier.fillMaxWidth(),
+                        colors = ButtonDefaults.outlinedButtonColors(contentColor = Accent),
+                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 10.dp)
+                    ) { Text("MIC • $selectedInputDeviceName", maxLines = 1, style = MaterialTheme.typography.labelSmall) }
+                    DropdownMenu(expanded = inputMenuOpen, onDismissRequest = { inputMenuOpen = false }) {
+                        DropdownMenuItem(text = { Text("AUTO DETECTION") }, onClick = {
                             selectedInputDeviceId = null
                             selectedInputDeviceName = "AUTO DETECT"
                             engine.preferredInputDeviceId = null
                             inputMenuOpen = false
                             if (micOn) { engine.stop(); engine.start(context) }
-                        }
-                    )
-                    availableInputDevices.forEach { device ->
-                        val deviceName = device.productName.toString().ifBlank { "Input device ${device.id}" }
-                        DropdownMenuItem(
-                            text = { Text(deviceName) },
-                            onClick = {
+                        })
+                        availableInputDevices.forEach { device ->
+                            val deviceName = device.productName.toString().ifBlank { "Input device ${device.id}" }
+                            DropdownMenuItem(text = { Text(deviceName) }, onClick = {
                                 selectedInputDeviceId = device.id
                                 selectedInputDeviceName = deviceName
                                 engine.preferredInputDeviceId = device.id
                                 inputMenuOpen = false
                                 if (micOn) { engine.stop(); engine.start(context) }
-                            }
-                        )
+                            })
+                        }
+                    }
+                }
+                Box(Modifier.weight(0.78f)) {
+                    OutlinedButton(
+                        onClick = { voiceMenuOpen = true },
+                        modifier = Modifier.fillMaxWidth(),
+                        colors = ButtonDefaults.outlinedButtonColors(contentColor = Accent),
+                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 10.dp)
+                    ) { Text("VOICE  ▾", fontWeight = FontWeight.ExtraBold, maxLines = 1) }
+                    DropdownMenu(expanded = voiceMenuOpen, onDismissRequest = { voiceMenuOpen = false }) {
+                        PresetManager.naatKhawans.forEach { preset ->
+                            DropdownMenuItem(
+                                text = { Text(preset.name) },
+                                onClick = {
+                                    applyVocalPreset(preset)
+                                    voiceMenuOpen = false
+                                }
+                            )
+                        }
                     }
                 }
             }
