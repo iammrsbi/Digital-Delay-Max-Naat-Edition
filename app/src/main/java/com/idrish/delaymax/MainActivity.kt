@@ -573,6 +573,7 @@ private fun DigitalDelayApp(engine: AudioEngine, onMicToggle: (Boolean) -> Unit)
                                             },
                                             onComplete = {
                                                 scope.launch {
+                                                    previewPlayer = null
                                                     previewPaused = false
                                                     previewPositionMs = (audio.durationSeconds * 1000.0).toLong()
                                                     previewStatus = "Playback complete"
