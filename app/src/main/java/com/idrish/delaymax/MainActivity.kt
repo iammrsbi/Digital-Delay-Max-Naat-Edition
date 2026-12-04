@@ -13,6 +13,7 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -45,6 +46,9 @@ private val PanelRaised = Color(0xFF202020)
 private val Accent = Color(0xFF00FF88)
 private val MicOff = Color(0xFFB83232)
 private val Muted = Color(0xFF9A9A9A)
+private val Titanium = Color(0xFF252B33)
+private val NeonBlue = Color(0xFF16B9FF)
+private val DelayModeRanges = linkedMapOf("50ms" to 50f, "200ms" to 200f, "800ms" to 800f, "3200ms" to 3200f, "Modulate" to 800f, "Analog" to 800f, "HOLD" to 800f)
 
 class MainActivity : ComponentActivity() {
     private var audioEngine: AudioEngine? = null
@@ -100,6 +104,11 @@ private fun DigitalDelayApp(engine: AudioEngine, onMicToggle: (Boolean) -> Unit)
     var micOn by remember { mutableStateOf(false) }
     var echoLevel by remember { mutableFloatStateOf(0.40f) }
     var delayMs by remember { mutableFloatStateOf(380f) }
+    var selectedDelayMode by remember { mutableStateOf("800ms") }
+    var screenLocked by remember { mutableStateOf(false) }
+    var bypassOn by remember { mutableStateOf(false) }
+    var holdActive by remember { mutableStateOf(false) }
+    val delayMaxMs = DelayModeRanges[selectedDelayMode] ?: 800f
     var feedback by remember { mutableFloatStateOf(0.30f) }
     var reverbMix by remember { mutableFloatStateOf(0.30f) }
     var reverbSize by remember { mutableFloatStateOf(0.75f) }
@@ -253,6 +262,33 @@ private fun DigitalDelayApp(engine: AudioEngine, onMicToggle: (Boolean) -> Unit)
 
         when (selectedTab) {
             "Live" -> {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Button(onClick = { bypassOn = !bypassOn; engine.setBypass(bypassOn) }, modifier = Modifier.weight(1.35f).height(62.dp), shape = RoundedCornerShape(12.dp), colors = ButtonDefaults.buttonColors(containerColor = if (bypassOn) Color(0xFFFFB000) else Color(0xFF0B7FBD), contentColor = Color.Black)) { Text(if (bypassOn) "BYPASS ON" else "PEDAL BYPASS", fontWeight = FontWeight.Black) }
+                    Surface(modifier = Modifier.weight(1f).height(62.dp).pointerInput(screenLocked) { detectTapGestures(onLongPress = { screenLocked = !screenLocked }) }, shape = RoundedCornerShape(12.dp), color = if (screenLocked) Color(0xFF7A2D2D) else Titanium, border = androidx.compose.foundation.BorderStroke(1.dp, NeonBlue)) {
+                        Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) { Text(if (screenLocked) "LOCKED" else "HOLD TO LOCK", color = Color.White, fontWeight = FontWeight.Bold); Text("SCREEN LOCK", color = NeonBlue, style = MaterialTheme.typography.labelSmall) }
+                    }
+                }
+                if (screenLocked) {
+                    Text("CONTROLS LOCKED • Emergency Pedal Bypass remains active. Press and hold SCREEN LOCK to unlock.", color = NeonBlue, style = MaterialTheme.typography.bodyMedium)
+                } else {
+                SectionPanel("DD-6 MODE SELECTOR • D.TIME RANGE") {
+                    Text("Selected: $selectedDelayMode  •  D.TIME 1–${delayMaxMs.toInt()} ms", color = NeonBlue, fontWeight = FontWeight.Bold)
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        listOf(listOf("50ms", "200ms", "800ms", "3200ms"), listOf("Modulate", "Analog", "HOLD")).forEach { rowModes ->
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                rowModes.forEach { mode ->
+                                    val selected = selectedDelayMode == mode
+                                    Button(onClick = { selectedDelayMode = mode; delayMs = delayMs.coerceIn(1f, DelayModeRanges.getValue(mode)); holdActive = false }, modifier = Modifier.weight(1f), contentPadding = PaddingValues(horizontal = 3.dp, vertical = 10.dp), colors = ButtonDefaults.buttonColors(containerColor = if (selected) NeonBlue else PanelRaised, contentColor = if (selected) Color.Black else Color.White)) { Text(if (mode == "800ms") "800ms ★" else mode, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold) }
+                                }
+                            }
+                        }
+                    }
+                    RotaryKnob("D.TIME", "${delayMs.toInt()} ms", delayMs, 1f..delayMaxMs, Modifier.fillMaxWidth()) { delayMs = it }
+                    if (selectedDelayMode == "HOLD") {
+                        Button(onClick = { holdActive = !holdActive; engine.setHold(holdActive) }, modifier = Modifier.fillMaxWidth().height(54.dp), colors = ButtonDefaults.buttonColors(containerColor = if (holdActive) Color(0xFFFFB000) else PanelRaised, contentColor = if (holdActive) Color.Black else NeonBlue)) { Text(if (holdActive) "HOLD ACTIVE • TAP TO STOP" else "RECORD / HOLD / REPEAT", fontWeight = FontWeight.ExtraBold) }
+                        Text("HOLD captures exactly one current D.TIME period (${delayMs.toInt()} ms) and repeats that segment without the unused maximum-buffer silence.", color = Muted, style = MaterialTheme.typography.bodySmall)
+                    }
+                }
                 Text("EFFECT CONTROLS", color = Muted, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
                 Column(
                     modifier = Modifier.fillMaxWidth()
@@ -261,11 +297,11 @@ private fun DigitalDelayApp(engine: AudioEngine, onMicToggle: (Boolean) -> Unit)
                     verticalArrangement = Arrangement.spacedBy(20.dp)
                 ) {
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
-                        RotaryKnob("DELAY", "${delayMs.toInt()} ms", delayMs, 0f..1000f, Modifier.weight(1f)) { delayMs = it }
+                        RotaryKnob("D.TIME", "${delayMs.toInt()} ms", delayMs, 1f..delayMaxMs, Modifier.weight(1f)) { delayMs = it }
                         RotaryKnob("FEEDBACK", percent(feedback), feedback, 0f..0.9f, Modifier.weight(1f)) { feedback = it }
                     }
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
-                        RotaryKnob("ECHO", percent(echoLevel), echoLevel, 0f..1f, Modifier.weight(1f)) { echoLevel = it }
+                        RotaryKnob("E.LEVEL", percent(echoLevel), echoLevel, 0f..1f, Modifier.weight(1f)) { echoLevel = it }
                         RotaryKnob("REVERB", percent(reverbMix), reverbMix, 0f..1f, Modifier.weight(1f)) { reverbMix = it }
                     }
                 }
@@ -307,6 +343,7 @@ private fun DigitalDelayApp(engine: AudioEngine, onMicToggle: (Boolean) -> Unit)
                     Text("Soft clipping protection is active to reduce harsh overloads. Actual loudness also depends on device volume and microphone hardware.", color = Muted, style = MaterialTheme.typography.bodySmall)
                 }
             }
+                }
             "FX" -> {
                 SectionPanel("FIVE-BAND EQ  •  ±12 dB") {
                     SliderControl("60 Hz", db(eq60), eq60, -12f..12f) { eq60 = it }
