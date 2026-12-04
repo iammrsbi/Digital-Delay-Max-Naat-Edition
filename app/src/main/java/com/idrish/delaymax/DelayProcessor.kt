@@ -13,7 +13,11 @@ class DelayProcessor(private val sampleRate: Int = 48_000) {
 
     @Volatile var mode: Mode = Mode.SINGLE
     @Volatile var delayTimeMs: Float = 200f
-        set(value) { field = value.coerceIn(0f, 1000f) }
+        set(value) { field = value.coerceIn(1f, 1000f) }
+    @Volatile var leftDelayTimeMs: Float = 200f
+        set(value) { field = value.coerceIn(1f, 1000f) }
+    @Volatile var rightDelayTimeMs: Float = 350f
+        set(value) { field = value.coerceIn(1f, 1000f) }
     @Volatile var feedback: Float = 0.25f
         set(value) { field = value.coerceIn(0f, 0.90f) }
     @Volatile var mix: Float = 0.35f
@@ -50,14 +54,17 @@ class DelayProcessor(private val sampleRate: Int = 48_000) {
 
     /** Allocation-free stereo path; output must contain at least two elements. */
     fun processStereo(left: Float, right: Float, output: FloatArray) {
-        val delay1 = (delayTimeMs * sampleRate / 1000f).roundToInt().coerceIn(1, maxDelaySamples)
-        val delay2 = (delay1 * secondTapRatio).roundToInt().coerceIn(1, maxDelaySamples)
-        val read1 = wrap(writeIndex - delay1)
-        val read2 = wrap(writeIndex - delay2)
-        val delayedL = leftLine[read1]
-        val delayedR = rightLine[read1]
-        val tap2L = leftLine[read2]
-        val tap2R = rightLine[read2]
+        val sharedDelay = (delayTimeMs * sampleRate / 1000f).roundToInt().coerceIn(1, maxDelaySamples)
+        val leftDelay = if (mode == Mode.DUAL) (leftDelayTimeMs * sampleRate / 1000f).roundToInt().coerceIn(1, maxDelaySamples) else sharedDelay
+        val rightDelay = if (mode == Mode.DUAL) (rightDelayTimeMs * sampleRate / 1000f).roundToInt().coerceIn(1, maxDelaySamples) else sharedDelay
+        val readL = wrap(writeIndex - leftDelay)
+        val readR = wrap(writeIndex - rightDelay)
+        val read2L = wrap(writeIndex - (leftDelay * secondTapRatio).roundToInt().coerceIn(1, maxDelaySamples))
+        val read2R = wrap(writeIndex - (rightDelay * secondTapRatio).roundToInt().coerceIn(1, maxDelaySamples))
+        val delayedL = leftLine[readL]
+        val delayedR = rightLine[readR]
+        val tap2L = leftLine[read2L]
+        val tap2R = rightLine[read2R]
 
         val wetL: Float
         val wetR: Float
