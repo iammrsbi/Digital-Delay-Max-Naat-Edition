@@ -126,7 +126,7 @@ private fun DigitalDelayApp(engine: AudioEngine, onMicToggle: (Boolean) -> Unit)
     var selectedAudioUri by remember { mutableStateOf<Uri?>(null) }
     var processedAudio by remember { mutableStateOf<ProcessedAudio?>(null) }
     var fileBusy by remember { mutableStateOf(false) }
-    var fileMessage by remember { mutableStateOf("Choose an MP3, WAV, M4A, AAC or OGG file") }
+    var fileMessage by remember { mutableStateOf("Choose an audio file (MP3, WAV, M4A, AAC or OGG; device codec support required)") }
     var previewPlayer by remember { mutableStateOf<PcmPreviewPlayer?>(null) }
 
     val openAudioLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
@@ -140,23 +140,9 @@ private fun DigitalDelayApp(engine: AudioEngine, onMicToggle: (Boolean) -> Unit)
             fileBusy = true
             try {
                 withContext(Dispatchers.IO) {
-                    AudioFileProcessor.save(context.contentResolver, uri, AudioFileProcessor.encode(audio, false))
+                    AudioFileProcessor.save(context.contentResolver, uri, AudioFileProcessor.encodeWav(audio))
                 }
                 fileMessage = "WAV export saved successfully"
-            } catch (error: Exception) {
-                fileMessage = "Export failed: ${error.message ?: "unknown error"}"
-            } finally { fileBusy = false }
-        }
-    }
-    val saveMp3Launcher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("audio/mpeg")) { uri ->
-        val audio = processedAudio
-        if (uri != null && audio != null) scope.launch {
-            fileBusy = true
-            try {
-                withContext(Dispatchers.IO) {
-                    AudioFileProcessor.save(context.contentResolver, uri, AudioFileProcessor.encode(audio, true))
-                }
-                fileMessage = "MP3 export saved successfully"
             } catch (error: Exception) {
                 fileMessage = "Export failed: ${error.message ?: "unknown error"}"
             } finally { fileBusy = false }
@@ -376,7 +362,7 @@ private fun DigitalDelayApp(engine: AudioEngine, onMicToggle: (Boolean) -> Unit)
                         modifier = Modifier.fillMaxWidth(),
                         colors = ButtonDefaults.buttonColors(containerColor = PanelRaised, contentColor = Accent)
                     ) { Text("PICK AUDIO FILE") }
-                    Text("Supported: MP3, WAV, M4A/AAC and OGG where the selected codec is supported.", color = Muted, style = MaterialTheme.typography.bodySmall)
+                    Text("Supported input: MP3, WAV, M4A/AAC and OGG where Android provides a decoder. Export: WAV only.", color = Muted, style = MaterialTheme.typography.bodySmall)
                 }
                 SectionPanel("EFFECT PREVIEW") {
                     Text(fileMessage, color = if (fileMessage.contains("failed", true)) MicOff else Muted)
@@ -436,7 +422,7 @@ private fun DigitalDelayApp(engine: AudioEngine, onMicToggle: (Boolean) -> Unit)
                     }
                 }
                 SectionPanel("EXPORT PROCESSED AUDIO") {
-                    Text("Export uses the processed audio samples; the original file remains unchanged.", color = Muted)
+                    Text("WAV export only for now. MP3 export is temporarily unavailable; the original file remains unchanged.", color = Muted)
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Button(
                             onClick = { saveWavLauncher.launch("DDM_MAX_Echo.wav") },
@@ -444,12 +430,7 @@ private fun DigitalDelayApp(engine: AudioEngine, onMicToggle: (Boolean) -> Unit)
                             modifier = Modifier.weight(1f),
                             colors = ButtonDefaults.buttonColors(containerColor = Accent, contentColor = Color.Black)
                         ) { Text("SAVE WAV") }
-                        Button(
-                            onClick = { saveMp3Launcher.launch("DDM_MAX_Echo.mp3") },
-                            enabled = processedAudio != null && !fileBusy,
-                            modifier = Modifier.weight(1f),
-                            colors = ButtonDefaults.buttonColors(containerColor = Accent, contentColor = Color.Black)
-                        ) { Text("SAVE MP3") }
+
                     }
                 }
             }
