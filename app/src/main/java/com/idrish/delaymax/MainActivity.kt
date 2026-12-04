@@ -48,7 +48,7 @@ private val MicOff = Color(0xFFB83232)
 private val Muted = Color(0xFF9A9A9A)
 private val Titanium = Color(0xFF252B33)
 private val NeonBlue = Color(0xFF16B9FF)
-private val DelayModeRanges = linkedMapOf("50ms" to 50f, "200ms" to 200f, "800ms" to 800f, "3200ms" to 3200f, "Modulate" to 800f, "Analog" to 800f, "HOLD" to 800f)
+private val DelayModeRanges = linkedMapOf("S" to 50f, "M" to 200f, "L" to 800f, "Modulate" to 800f, "Analog" to 800f, "HOLD" to 800f)
 
 class MainActivity : ComponentActivity() {
     private var audioEngine: AudioEngine? = null
@@ -103,8 +103,8 @@ class MainActivity : ComponentActivity() {
 private fun DigitalDelayApp(engine: AudioEngine, onMicToggle: (Boolean) -> Unit) {
     var micOn by remember { mutableStateOf(false) }
     var echoLevel by remember { mutableFloatStateOf(0.40f) }
-    var delayMs by remember { mutableFloatStateOf(380f) }
-    var selectedDelayMode by remember { mutableStateOf("800ms") }
+    var delayMs by remember { mutableFloatStateOf(200f) }
+    var selectedDelayMode by remember { mutableStateOf("M") }
     var screenLocked by remember { mutableStateOf(false) }
     var bypassOn by remember { mutableStateOf(false) }
     var holdActive by remember { mutableStateOf(false) }
@@ -277,11 +277,11 @@ private fun DigitalDelayApp(engine: AudioEngine, onMicToggle: (Boolean) -> Unit)
                 SectionPanel("DD-6 MODE SELECTOR • D.TIME RANGE") {
                     Text("Selected: $selectedDelayMode  •  D.TIME 1–${delayMaxMs.toInt()} ms", color = NeonBlue, fontWeight = FontWeight.Bold)
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        listOf(listOf("50ms", "200ms", "800ms", "3200ms"), listOf("Modulate", "Analog", "HOLD")).forEach { rowModes ->
+                        listOf(listOf("S", "M", "L"), listOf("Modulate", "Analog", "HOLD")).forEach { rowModes ->
                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                                 rowModes.forEach { mode ->
                                     val selected = selectedDelayMode == mode
-                                    Button(onClick = { selectedDelayMode = mode; delayMs = delayMs.coerceIn(1f, DelayModeRanges.getValue(mode)); holdActive = false }, modifier = Modifier.weight(1f), contentPadding = PaddingValues(horizontal = 3.dp, vertical = 10.dp), colors = ButtonDefaults.buttonColors(containerColor = if (selected) NeonBlue else PanelRaised, contentColor = if (selected) Color.Black else Color.White)) { Text(if (mode == "800ms") "800ms ★" else mode, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold) }
+                                    Button(onClick = { selectedDelayMode = mode; delayMs = delayMs.coerceIn(1f, DelayModeRanges.getValue(mode)); holdActive = false }, modifier = Modifier.weight(1f), contentPadding = PaddingValues(horizontal = 3.dp, vertical = 10.dp), colors = ButtonDefaults.buttonColors(containerColor = if (selected) NeonBlue else PanelRaised, contentColor = if (selected) Color.Black else Color.White)) { Text(when (mode) { "S" -> "S • SHORT"; "M" -> "M • MEDIUM ★"; "L" -> "L • LONG"; else -> mode }, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold) }
                                 }
                             }
                         }
@@ -365,10 +365,10 @@ private fun DigitalDelayApp(engine: AudioEngine, onMicToggle: (Boolean) -> Unit)
             "Files" -> {
                 SectionPanel("MIC NOISE SUPPRESSION • FILE NOISE GATE") {
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                        Text(if (noiseGateOn) "NOISE GATE ON" else "NOISE GATE OFF", color = if (noiseGateOn) Accent else Muted, fontWeight = FontWeight.Bold)
+                        Text(if (noiseGateOn) "NOISE REDUCTION ON" else "NOISE REDUCTION OFF", color = if (noiseGateOn) Accent else Muted, fontWeight = FontWeight.Bold)
                         Switch(checked = noiseGateOn, onCheckedChange = { noiseGateOn = it })
                     }
-                    SliderControl("NOISE REDUCTION LEVEL", percent(noiseReduction), noiseReduction, 0f..1f) { noiseReduction = it }
+                    DigitalLevelControl("NOISE REDUCTION LEVEL", noiseReduction, 0.05f) { noiseReduction = it }
                     Text("Mic: Android noise suppression when supported. Files: software noise reduction during effect processing. This is not headphone ANC.", color = Muted, style = MaterialTheme.typography.bodySmall)
                 }
                 SectionPanel("FIVE-BAND EQ • ±12 dB") {
@@ -610,6 +610,33 @@ private fun SectionPanel(title: String, content: @Composable ColumnScope.() -> U
     ) {
         Text(title, color = Accent, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
         content()
+    }
+}
+
+@Composable
+private fun DigitalLevelControl(
+    label: String,
+    value: Float,
+    step: Float,
+    onChange: (Float) -> Unit
+) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(10.dp)
+    ) {
+        Text(label, color = Color.White, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+        Button(
+            onClick = { onChange((value - step).coerceIn(0f, 1f)) },
+            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
+            colors = ButtonDefaults.buttonColors(containerColor = PanelRaised, contentColor = Accent)
+        ) { Text("−", style = MaterialTheme.typography.titleLarge) }
+        Text("${(value * 100).toInt()}%", color = Accent, fontWeight = FontWeight.ExtraBold)
+        Button(
+            onClick = { onChange((value + step).coerceIn(0f, 1f)) },
+            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
+            colors = ButtonDefaults.buttonColors(containerColor = PanelRaised, contentColor = Accent)
+        ) { Text("+", style = MaterialTheme.typography.titleLarge) }
     }
 }
 
