@@ -75,7 +75,7 @@ object AudioFileProcessor {
         val reverbR = ReverbProcessor(format.sampleRate).apply {
             roomSize = reverbSize
             mix = reverbMix
-            decay = reverbDecay
+            decaySeconds = reverbDecaySeconds
         }
         val eqL = EqualizerProcessor(format.sampleRate).apply { setGains(equalizer) }
         val eqR = EqualizerProcessor(format.sampleRate).apply { setGains(equalizer) }
