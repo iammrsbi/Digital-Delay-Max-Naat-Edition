@@ -4,8 +4,10 @@ import android.Manifest
 import android.content.pm.PackageManager
 import android.os.Bundle
 import android.os.SystemClock
+import android.net.Uri
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -27,6 +29,11 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.runtime.DisposableEffect
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import androidx.core.content.ContextCompat
 import kotlin.math.cos
 import kotlin.math.sin
@@ -110,6 +117,51 @@ private fun DigitalDelayApp(engine: AudioEngine, onMicToggle: (Boolean) -> Unit)
     var eq910 by remember { mutableFloatStateOf(0f) }
     var eq3600 by remember { mutableFloatStateOf(0f) }
     var eq14000 by remember { mutableFloatStateOf(0f) }
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var selectedAudioUri by remember { mutableStateOf<Uri?>(null) }
+    var processedAudio by remember { mutableStateOf<ProcessedAudio?>(null) }
+    var fileBusy by remember { mutableStateOf(false) }
+    var fileMessage by remember { mutableStateOf("Choose an MP3, WAV, M4A, AAC or OGG file") }
+    var previewPlayer by remember { mutableStateOf<PcmPreviewPlayer?>(null) }
+
+    val openAudioLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        selectedAudioUri = uri
+        processedAudio = null
+        fileMessage = if (uri != null) "File selected: ${uri.lastPathSegment ?: "Audio"}" else "No file selected"
+    }
+    val saveWavLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("audio/wav")) { uri ->
+        val audio = processedAudio
+        if (uri != null && audio != null) scope.launch {
+            fileBusy = true
+            try {
+                withContext(Dispatchers.IO) {
+                    AudioFileProcessor.save(context.contentResolver, uri, AudioFileProcessor.encode(audio, false))
+                }
+                fileMessage = "WAV export saved successfully"
+            } catch (error: Exception) {
+                fileMessage = "Export failed: ${error.message ?: "unknown error"}"
+            } finally { fileBusy = false }
+        }
+    }
+    val saveMp3Launcher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("audio/mpeg")) { uri ->
+        val audio = processedAudio
+        if (uri != null && audio != null) scope.launch {
+            fileBusy = true
+            try {
+                withContext(Dispatchers.IO) {
+                    AudioFileProcessor.save(context.contentResolver, uri, AudioFileProcessor.encode(audio, true))
+                }
+                fileMessage = "MP3 export saved successfully"
+            } catch (error: Exception) {
+                fileMessage = "Export failed: ${error.message ?: "unknown error"}"
+            } finally { fileBusy = false }
+        }
+    }
+
+    DisposableEffect(Unit) {
+        onDispose { previewPlayer?.stop() }
+    }
 
     LaunchedEffect(delayMode, delayMs, feedback, echoLevel, reverbMix, reverbSize, leftDelayMs, rightDelayMs, compressorOn, compressorAmount, noiseReduction, eq60, eq230, eq910, eq3600, eq14000) {
         engine.setDelay(delayMode, delayMs, feedback, echoLevel)
@@ -268,9 +320,88 @@ private fun DigitalDelayApp(engine: AudioEngine, onMicToggle: (Boolean) -> Unit)
                 }
             }
             "Files" -> {
-                SectionPanel("FILE ECHO") {
-                    Text("Audio file import, playback preview and WAV/MP3 export are not implemented in this build yet.", color = Muted)
-                    Text("Supported target formats: MP3, M4A, AAC, OGG and WAV.", color = Muted)
+                SectionPanel("FILE ECHO • IMPORT") {
+                    Text(selectedAudioUri?.lastPathSegment ?: "No audio file selected", color = Color.White)
+                    Button(
+                        onClick = { openAudioLauncher.launch(arrayOf("audio/*")) },
+                        modifier = Modifier.fillMaxWidth(),
+                        colors = ButtonDefaults.buttonColors(containerColor = PanelRaised, contentColor = Accent)
+                    ) { Text("PICK AUDIO FILE") }
+                    Text("Supported: MP3, WAV, M4A/AAC and OGG where the selected codec is supported.", color = Muted, style = MaterialTheme.typography.bodySmall)
+                }
+                SectionPanel("EFFECT PREVIEW") {
+                    Text(fileMessage, color = if (fileMessage.contains("failed", true)) MicOff else Muted)
+                    Button(
+                        onClick = {
+                            val uri = selectedAudioUri
+                            if (uri != null && !fileBusy) scope.launch {
+                                fileBusy = true
+                                fileMessage = "Processing audio…"
+                                previewPlayer?.stop()
+                                previewPlayer = null
+                                try {
+                                    val result = withContext(Dispatchers.IO) {
+                                        AudioFileProcessor.decodeAndProcess(
+                                            context.contentResolver, uri, delayMs, feedback, echoLevel,
+                                            reverbSize, reverbMix,
+                                            Equalizer(eq60, eq230, eq910, eq3600, eq14000),
+                                            compressorOn, compressorAmount
+                                        )
+                                    }
+                                    processedAudio = result
+                                    fileMessage = "Processed ${"%.1f".format(result.durationSeconds)} seconds • Ready to preview/export"
+                                } catch (error: Exception) {
+                                    processedAudio = null
+                                    fileMessage = "Processing failed: ${error.message ?: "unsupported audio"}"
+                                } finally { fileBusy = false }
+                            }
+                        },
+                        enabled = selectedAudioUri != null && !fileBusy,
+                        modifier = Modifier.fillMaxWidth(),
+                        colors = ButtonDefaults.buttonColors(containerColor = Accent, contentColor = Color.Black)
+                    ) { Text(if (fileBusy) "PROCESSING…" else "APPLY DELAY + ECHO + REVERB", fontWeight = FontWeight.Bold) }
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Button(
+                            onClick = {
+                                val audio = processedAudio
+                                if (audio != null) {
+                                    previewPlayer?.stop()
+                                    previewPlayer = PcmPreviewPlayer(audio.format.sampleRate, audio.format.channels, audio.samples).also { it.play() }
+                                    fileMessage = "Playing processed preview"
+                                }
+                            },
+                            enabled = processedAudio != null && !fileBusy,
+                            modifier = Modifier.weight(1f),
+                            colors = ButtonDefaults.buttonColors(containerColor = PanelRaised, contentColor = Accent)
+                        ) { Text("PLAY PREVIEW") }
+                        Button(
+                            onClick = {
+                                previewPlayer?.stop()
+                                previewPlayer = null
+                                fileMessage = "Preview stopped"
+                            },
+                            enabled = previewPlayer != null,
+                            modifier = Modifier.weight(1f),
+                            colors = ButtonDefaults.buttonColors(containerColor = PanelRaised, contentColor = Color.White)
+                        ) { Text("STOP") }
+                    }
+                }
+                SectionPanel("EXPORT PROCESSED AUDIO") {
+                    Text("Export uses the processed audio samples; the original file remains unchanged.", color = Muted)
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Button(
+                            onClick = { saveWavLauncher.launch("DDM_MAX_Echo.wav") },
+                            enabled = processedAudio != null && !fileBusy,
+                            modifier = Modifier.weight(1f),
+                            colors = ButtonDefaults.buttonColors(containerColor = Accent, contentColor = Color.Black)
+                        ) { Text("SAVE WAV") }
+                        Button(
+                            onClick = { saveMp3Launcher.launch("DDM_MAX_Echo.mp3") },
+                            enabled = processedAudio != null && !fileBusy,
+                            modifier = Modifier.weight(1f),
+                            colors = ButtonDefaults.buttonColors(containerColor = Accent, contentColor = Color.Black)
+                        ) { Text("SAVE MP3") }
+                    }
                 }
             }
         }
