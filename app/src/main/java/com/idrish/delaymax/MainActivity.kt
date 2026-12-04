@@ -672,5 +672,32 @@ private fun PresetCard(preset: VocalPreset, selected: Boolean, onClick: () -> Un
     }
 }
 
+@Composable
+private fun SoundStyleCard(style: SoundStylePreset, selected: Boolean, onClick: () -> Unit) {
+    Surface(
+        onClick = onClick,
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(14.dp),
+        color = if (selected) Color(0xFF123A29) else PanelRaised,
+        border = androidx.compose.foundation.BorderStroke(1.dp, if (selected) Accent else Color(0xFF3A3A3A))
+    ) {
+        Column(
+            Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 13.dp),
+            verticalArrangement = Arrangement.spacedBy(5.dp)
+        ) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                Text(style.name, color = Color.White, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                Text(if (selected) "ACTIVE ✓" else "APPLY", color = Accent, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
+            }
+            Text(style.description, color = Muted, style = MaterialTheme.typography.bodySmall)
+            Text(
+                "Delay ${style.delayMs.toInt()} ms  •  Echo ${(style.echoLevel * 100).toInt()}%  •  Reverb ${(style.reverbMix * 100).toInt()}%",
+                color = Accent,
+                style = MaterialTheme.typography.labelSmall
+            )
+        }
+    }
+}
+
 private fun percent(value: Float) = "${(value * 100).toInt()}%"
 private fun db(value: Float) = "${if (value > 0) "+" else ""}${"%.1f".format(value)} dB"
