@@ -10,8 +10,8 @@ import kotlin.math.roundToInt
 
 /**
  * Streams processed PCM to AudioTrack.
- * WRITE_NON_BLOCKING keeps pause/stop responsive and partial writes are retried
- * until every sample has been accepted by AudioTrack.
+ * Streams short blocking chunks so Android audio drivers reliably consume the PCM.
+ * Partial writes are retried until every sample has been accepted by AudioTrack.
  */
 class PcmPreviewPlayer(
     sampleRate: Int,
@@ -85,12 +85,11 @@ class PcmPreviewPlayer(
                     }
                     var written = 0
                     while (running.get() && !paused.get() && written < count) {
-                        val n = output.write(
-                            block, written, count - written, AudioTrack.WRITE_NON_BLOCKING
-                        )
+                        // Use blocking writes in short chunks. Some Android audio drivers
+                        // return zero repeatedly for WRITE_NON_BLOCKING, leaving the UI at 0:00.
+                        val n = output.write(block, written, count - written)
                         when {
                             n > 0 -> written += n
-                            n == 0 -> Thread.sleep(4)
                             else -> throw IllegalStateException("Audio output stopped (code $n)")
                         }
                     }
