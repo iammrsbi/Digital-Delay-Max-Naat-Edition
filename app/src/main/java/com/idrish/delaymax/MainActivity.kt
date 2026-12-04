@@ -32,6 +32,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.runtime.DisposableEffect
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import androidx.core.content.ContextCompat
@@ -107,6 +108,8 @@ private fun DigitalDelayApp(engine: AudioEngine, onMicToggle: (Boolean) -> Unit)
     var compressorOn by remember { mutableStateOf(false) }
     var compressorAmount by remember { mutableFloatStateOf(0.5f) }
     var noiseReduction by remember { mutableFloatStateOf(0f) }
+    var outputGain by remember { mutableFloatStateOf(engine.outputGain) }
+    var outputPeak by remember { mutableFloatStateOf(0f) }
     var tapBpm by remember { mutableIntStateOf(0) }
     val tapTimes = remember { mutableStateListOf<Long>() }
     var delayMode by remember { mutableStateOf(DelayProcessor.Mode.SINGLE) }
@@ -163,13 +166,22 @@ private fun DigitalDelayApp(engine: AudioEngine, onMicToggle: (Boolean) -> Unit)
         onDispose { previewPlayer?.stop() }
     }
 
-    LaunchedEffect(delayMode, delayMs, feedback, echoLevel, reverbMix, reverbSize, leftDelayMs, rightDelayMs, compressorOn, compressorAmount, noiseReduction, eq60, eq230, eq910, eq3600, eq14000) {
+    LaunchedEffect(delayMode, delayMs, feedback, echoLevel, reverbMix, reverbSize, leftDelayMs, rightDelayMs, compressorOn, compressorAmount, noiseReduction, outputGain, eq60, eq230, eq910, eq3600, eq14000) {
         engine.setDelay(delayMode, delayMs, feedback, echoLevel)
         engine.setDualDelay(leftDelayMs, rightDelayMs)
         engine.setReverb(reverbSize, reverbMix)
         engine.setCompressor(compressorOn, compressorAmount)
         engine.setNoiseReduction(noiseReduction)
+        engine.setOutputGain(outputGain)
         engine.setEqualizer(Equalizer(eq60, eq230, eq910, eq3600, eq14000))
+    }
+
+    LaunchedEffect(micOn) {
+        while (micOn) {
+            outputPeak = engine.outputPeak
+            delay(100)
+        }
+        outputPeak = 0f
     }
 
     fun registerTap() {
@@ -199,6 +211,23 @@ private fun DigitalDelayApp(engine: AudioEngine, onMicToggle: (Boolean) -> Unit)
         eq3600 = preset.equalizer.hz3600
         eq14000 = preset.equalizer.hz14000
         engine.applyPreset(preset)
+    }
+
+    fun applySoundStyle(style: SoundStylePreset) {
+        selectedPreset = style.name
+        delayMode = DelayProcessor.Mode.SINGLE
+        delayMs = style.delayMs
+        feedback = style.feedback
+        echoLevel = style.echoLevel
+        reverbMix = style.reverbMix
+        reverbSize = style.roomSize
+        compressorOn = style.compressorEnabled
+        compressorAmount = style.compressorAmount
+        eq60 = style.equalizer.hz60
+        eq230 = style.equalizer.hz230
+        eq910 = style.equalizer.hz910
+        eq3600 = style.equalizer.hz3600
+        eq14000 = style.equalizer.hz14000
     }
 
     Column(
@@ -280,6 +309,17 @@ private fun DigitalDelayApp(engine: AudioEngine, onMicToggle: (Boolean) -> Unit)
                     SliderControl("MIX", percent(reverbMix), reverbMix, 0f..1f) { reverbMix = it }
                 }
                 PresetQuickButtons(selectedPreset, ::applyVocalPreset)
+                SectionPanel("MASTER OUTPUT • LEVEL MONITOR") {
+                    SliderControl("OUTPUT GAIN", "${"%.1f".format(outputGain)}x", outputGain, 0.5f..3.0f) { outputGain = it }
+                    Text("OUTPUT PEAK  ${(outputPeak * 100).toInt().coerceIn(0, 100)}%", color = Muted, style = MaterialTheme.typography.bodySmall)
+                    LinearProgressIndicator(
+                        progress = outputPeak.coerceIn(0f, 1f),
+                        modifier = Modifier.fillMaxWidth().height(8.dp),
+                        color = Accent,
+                        trackColor = PanelRaised
+                    )
+                    Text("Soft clipping protection is active to reduce harsh overloads. Actual loudness also depends on device volume and microphone hardware.", color = Muted, style = MaterialTheme.typography.bodySmall)
+                }
             }
             "FX" -> {
                 SectionPanel("FIVE-BAND EQ  •  ±12 dB") {
@@ -317,6 +357,11 @@ private fun DigitalDelayApp(engine: AudioEngine, onMicToggle: (Boolean) -> Unit)
                 Text("VOCAL PRESETS", color = Accent, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                 PresetManager.presets.forEach { preset ->
                     PresetCard(preset, selectedPreset == preset.name) { applyVocalPreset(preset) }
+                }
+                Text("SOUND STYLE", color = Accent, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                Text("Inspired tonal starting points — not exact copies of the named hardware.", color = Muted, style = MaterialTheme.typography.bodySmall)
+                PresetManager.soundStyles.forEach { style ->
+                    SoundStyleCard(style, selectedPreset == style.name) { applySoundStyle(style) }
                 }
             }
             "Files" -> {
