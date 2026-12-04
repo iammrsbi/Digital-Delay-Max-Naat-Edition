@@ -477,13 +477,13 @@ private fun DigitalDelayApp(engine: AudioEngine, onMicToggle: (Boolean) -> Unit)
                 }
             }
             "Files" -> {
-                SectionPanel("MIC NOISE SUPPRESSION • FILE NOISE GATE") {
+                SectionPanel("MIC ANC / NOISE SUPPRESSION • FILE GATE") {
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                        Text(if (noiseGateOn) "NOISE REDUCTION ON" else "NOISE REDUCTION OFF", color = if (noiseGateOn) Accent else Muted, fontWeight = FontWeight.Bold)
+                        Text(if (noiseGateOn) "MIC ANC ON" else "MIC ANC OFF", color = if (noiseGateOn) Accent else Muted, fontWeight = FontWeight.Bold)
                         Switch(checked = noiseGateOn, onCheckedChange = { noiseGateOn = it })
                     }
-                    DigitalLevelControl("NOISE REDUCTION LEVEL", noiseReduction, 0.05f) { noiseReduction = it }
-                    Text("Mic: Android noise suppression when supported. Files: software noise reduction during effect processing. This is not headphone ANC.", color = Muted, style = MaterialTheme.typography.bodySmall)
+                    DigitalLevelControl("ANC LEVEL", noiseReduction, 0.05f) { noiseReduction = it }
+                    Text("Mic: Android NoiseSuppressor when supported. Files: software noise reduction during processing. This is not headphone ANC.", color = Muted, style = MaterialTheme.typography.bodySmall)
                 }
                 SectionPanel("FIVE-BAND EQ • ±12 dB") {
                     SliderControl("60 Hz • BASS", db(eq60), eq60, -12f..12f) { eq60 = it }
