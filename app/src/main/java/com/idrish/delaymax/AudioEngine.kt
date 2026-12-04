@@ -10,6 +10,7 @@ import android.media.audiofx.AcousticEchoCanceler
 import android.media.audiofx.NoiseSuppressor
 import android.os.Process
 import java.util.concurrent.atomic.AtomicBoolean
+import kotlin.math.abs
 import kotlin.math.roundToInt
 
 /**
@@ -38,6 +39,16 @@ class AudioEngine {
 
     @Volatile var inputGain: Float = 1f
         set(value) { field = value.coerceIn(0.1f, 3f) }
+
+    @Volatile var outputGain: Float = 1.5f
+        set(value) { field = value.coerceIn(0.5f, 3.0f) }
+
+    @Volatile var outputPeak: Float = 0f
+        private set
+
+    fun setOutputGain(value: Float) {
+        outputGain = value
+    }
 
     @Volatile var noiseSuppressorEnabled: Boolean = true
         set(value) {
@@ -178,8 +189,10 @@ class AudioEngine {
                     sample = dynamicsProcessor.process(sample)
                     sample = equalizerProcessor.process(sample)
                     delayProcessor.processStereo(sample, sample, stereo)
-                    val left = reverbProcessor.process(stereo[0])
-                    val right = rightReverbProcessor.process(stereo[1])
+                    val left = softLimit(reverbProcessor.process(stereo[0]) * outputGain)
+                    val right = softLimit(rightReverbProcessor.process(stereo[1]) * outputGain)
+                    val peak = maxOf(abs(left), abs(right))
+                    outputPeak = maxOf(outputPeak * 0.92f, peak)
                     outputPcm[i * 2] = toPcm16(left)
                     outputPcm[i * 2 + 1] = toPcm16(right)
                 }
@@ -202,6 +215,14 @@ class AudioEngine {
         }.apply { name = "DDM-DSP-Audio"; start() }
     }
 
+    /** Soft-knee ceiling limits overloads while allowing the master gain to lift quiet output. */
+    private fun softLimit(sample: Float): Float {
+        val magnitude = abs(sample)
+        if (magnitude <= 0.88f) return sample
+        val limited = 0.88f + 0.12f * (1f - kotlin.math.exp(-((magnitude - 0.88f) / 0.12f)))
+        return (if (sample < 0f) -limited else limited).coerceIn(-0.999f, 0.999f)
+    }
+
     private fun toPcm16(sample: Float): Short =
         (sample.coerceIn(-1f, 1f) * 32767f).roundToInt()
             .coerceIn(Short.MIN_VALUE.toInt(), Short.MAX_VALUE.toInt()).toShort()
@@ -217,6 +238,7 @@ class AudioEngine {
         rightReverbProcessor.reset()
         equalizerProcessor.reset()
         dynamicsProcessor.reset()
+        outputPeak = 0f
     }
 
     private fun releaseAudioObjects() {
