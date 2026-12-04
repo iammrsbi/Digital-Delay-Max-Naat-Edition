@@ -105,109 +105,107 @@ object AudioFileProcessor {
     )
 
     private fun decodeWithPlatformCodec(resolver: ContentResolver, uri: Uri): DecodedPcm {
-        val extractor = MediaExtractor()
-        var decoder: MediaCodec? = null
-        try {
-            extractor.setDataSource(resolver.openAssetFileDescriptor(uri, "r")?.use { afd ->
-                // Keep the descriptor open for the extractor by using the URI overload instead.
-                afd.close()
-                null
-            } ?: uri.toString())
-        } catch (_: Exception) {
+        val afd = resolver.openAssetFileDescriptor(uri, "r")
+            ?: throw IOException("Unable to open selected audio file")
+        afd.use { descriptor ->
+            val extractor = MediaExtractor()
+            var decoder: MediaCodec? = null
             try {
+                extractor.setDataSource(descriptor.fileDescriptor, descriptor.startOffset, descriptor.length)
+                var trackIndex = -1
+                var inputFormat: MediaFormat? = null
+                for (i in 0 until extractor.trackCount) {
+                    val candidate = extractor.getTrackFormat(i)
+                    val trackMime = candidate.getString(MediaFormat.KEY_MIME) ?: continue
+                    if (trackMime.startsWith("audio/")) {
+                        trackIndex = i
+                        inputFormat = candidate
+                        break
+                    }
+                }
+                if (trackIndex < 0 || inputFormat == null) throw IOException("No audio track found")
+                extractor.selectTrack(trackIndex)
+                val mime = inputFormat.getString(MediaFormat.KEY_MIME)
+                    ?: throw IOException("Unknown audio format")
+                val durationUs = if (inputFormat.containsKey(MediaFormat.KEY_DURATION))
+                    inputFormat.getLong(MediaFormat.KEY_DURATION) else 0L
+                decoder = MediaCodec.createDecoderByType(mime)
+                decoder.configure(inputFormat, null, null, 0)
+                decoder.start()
+
+                val pcm = ByteArrayOutputStream()
+                val info = MediaCodec.BufferInfo()
+                var inputDone = false
+                var outputDone = false
+                var sampleRate = inputFormat.getInteger(MediaFormat.KEY_SAMPLE_RATE)
+                var channels = inputFormat.getInteger(MediaFormat.KEY_CHANNEL_COUNT)
+
+                while (!outputDone) {
+                    if (!inputDone) {
+                        val inputIndex = decoder.dequeueInputBuffer(TIMEOUT_US)
+                        if (inputIndex >= 0) {
+                            val inputBuffer = decoder.getInputBuffer(inputIndex)
+                                ?: throw IOException("Decoder input buffer unavailable")
+                            inputBuffer.clear()
+                            val size = extractor.readSampleData(inputBuffer, 0)
+                            if (size < 0) {
+                                decoder.queueInputBuffer(inputIndex, 0, 0, 0L, MediaCodec.BUFFER_FLAG_END_OF_STREAM)
+                                inputDone = true
+                            } else {
+                                decoder.queueInputBuffer(inputIndex, 0, size, extractor.sampleTime, 0)
+                                extractor.advance()
+                            }
+                        }
+                    }
+
+                    when (val outputIndex = decoder.dequeueOutputBuffer(info, TIMEOUT_US)) {
+                        MediaCodec.INFO_OUTPUT_FORMAT_CHANGED -> {
+                            val outputFormat = decoder.outputFormat
+                            sampleRate = outputFormat.getInteger(MediaFormat.KEY_SAMPLE_RATE)
+                            channels = outputFormat.getInteger(MediaFormat.KEY_CHANNEL_COUNT)
+                            val encoding = if (outputFormat.containsKey(MediaFormat.KEY_PCM_ENCODING))
+                                outputFormat.getInteger(MediaFormat.KEY_PCM_ENCODING)
+                            else android.media.AudioFormat.ENCODING_PCM_16BIT
+                            if (encoding != android.media.AudioFormat.ENCODING_PCM_16BIT) {
+                                throw IOException("This device returned unsupported PCM output")
+                            }
+                        }
+                        MediaCodec.INFO_TRY_AGAIN_LATER -> Unit
+                        else -> if (outputIndex >= 0) {
+                            val outputBuffer = decoder.getOutputBuffer(outputIndex)
+                            if (outputBuffer != null && info.size > 0) {
+                                outputBuffer.position(info.offset)
+                                outputBuffer.limit(info.offset + info.size)
+                                val chunk = ByteArray(info.size)
+                                outputBuffer.get(chunk)
+                                pcm.write(chunk)
+                            }
+                            outputDone = (info.flags and MediaCodec.BUFFER_FLAG_END_OF_STREAM) != 0
+                            decoder.releaseOutputBuffer(outputIndex, false)
+                        }
+                    }
+                }
+
+                if (sampleRate <= 0 || channels !in 1..2) throw IOException("Unsupported audio channel format")
+                val bytes = pcm.toByteArray()
+                if (bytes.size < 2) throw IOException("The selected audio file contains no decoded audio")
+                val sampleBuffer = ByteBuffer.wrap(bytes).order(ByteOrder.LITTLE_ENDIAN)
+                val samples = FloatArray(bytes.size / 2) { sampleBuffer.short / 32768f }
+                return DecodedPcm(
+                    AudioFormatInfo(sampleRate, channels),
+                    samples,
+                    if (durationUs > 0) durationUs / 1_000_000.0
+                    else samples.size.toDouble() / (sampleRate * channels)
+                )
+            } catch (error: IOException) {
+                throw error
+            } catch (error: Exception) {
+                throw IOException("Android could not decode this audio file: ${error.message ?: "unsupported format"}", error)
+            } finally {
+                try { decoder?.stop() } catch (_: Exception) { }
+                try { decoder?.release() } catch (_: Exception) { }
                 extractor.release()
-            } catch (_: Exception) { }
-            throw IOException("Unable to open this audio file with Android's media decoder")
-        }
-
-        try {
-            var trackIndex = -1
-            var inputFormat: MediaFormat? = null
-            for (i in 0 until extractor.trackCount) {
-                val candidate = extractor.getTrackFormat(i)
-                val mime = candidate.getString(MediaFormat.KEY_MIME) ?: continue
-                if (mime.startsWith("audio/")) {
-                    trackIndex = i
-                    inputFormat = candidate
-                    break
-                }
             }
-            if (trackIndex < 0 || inputFormat == null) throw IOException("No audio track found")
-            extractor.selectTrack(trackIndex)
-            val mime = inputFormat.getString(MediaFormat.KEY_MIME)
-                ?: throw IOException("Unknown audio format")
-            val durationUs = if (inputFormat.containsKey(MediaFormat.KEY_DURATION))
-                inputFormat.getLong(MediaFormat.KEY_DURATION) else 0L
-            decoder = MediaCodec.createDecoderByType(mime)
-            decoder.configure(inputFormat, null, null, 0)
-            decoder.start()
-
-            val pcm = ByteArrayOutputStream()
-            val info = MediaCodec.BufferInfo()
-            var inputDone = false
-            var outputDone = false
-            var sampleRate = inputFormat.getInteger(MediaFormat.KEY_SAMPLE_RATE)
-            var channels = inputFormat.getInteger(MediaFormat.KEY_CHANNEL_COUNT)
-
-            while (!outputDone) {
-                if (!inputDone) {
-                    val inputIndex = decoder.dequeueInputBuffer(TIMEOUT_US)
-                    if (inputIndex >= 0) {
-                        val inputBuffer = decoder.getInputBuffer(inputIndex)
-                            ?: throw IOException("Decoder input buffer unavailable")
-                        val size = extractor.readSampleData(inputBuffer, 0)
-                        if (size < 0) {
-                            decoder.queueInputBuffer(inputIndex, 0, 0, 0L, MediaCodec.BUFFER_FLAG_END_OF_STREAM)
-                            inputDone = true
-                        } else {
-                            decoder.queueInputBuffer(inputIndex, 0, size, extractor.sampleTime, 0)
-                            extractor.advance()
-                        }
-                    }
-                }
-
-                when (val outputIndex = decoder.dequeueOutputBuffer(info, TIMEOUT_US)) {
-                    MediaCodec.INFO_OUTPUT_FORMAT_CHANGED -> {
-                        val outputFormat = decoder.outputFormat
-                        sampleRate = outputFormat.getInteger(MediaFormat.KEY_SAMPLE_RATE)
-                        channels = outputFormat.getInteger(MediaFormat.KEY_CHANNEL_COUNT)
-                        val encoding = if (outputFormat.containsKey(MediaFormat.KEY_PCM_ENCODING))
-                            outputFormat.getInteger(MediaFormat.KEY_PCM_ENCODING) else android.media.AudioFormat.ENCODING_PCM_16BIT
-                        if (encoding != android.media.AudioFormat.ENCODING_PCM_16BIT) {
-                            throw IOException("This device returned unsupported PCM output")
-                        }
-                    }
-                    MediaCodec.INFO_TRY_AGAIN_LATER -> Unit
-                    else -> if (outputIndex >= 0) {
-                        val outputBuffer = decoder.getOutputBuffer(outputIndex)
-                        if (outputBuffer != null && info.size > 0) {
-                            outputBuffer.position(info.offset)
-                            outputBuffer.limit(info.offset + info.size)
-                            val chunk = ByteArray(info.size)
-                            outputBuffer.get(chunk)
-                            pcm.write(chunk)
-                        }
-                        outputDone = (info.flags and MediaCodec.BUFFER_FLAG_END_OF_STREAM) != 0
-                        decoder.releaseOutputBuffer(outputIndex, false)
-                    }
-                }
-            }
-
-            if (sampleRate <= 0 || channels !in 1..2) throw IOException("Unsupported audio channel format")
-            val bytes = pcm.toByteArray()
-            if (bytes.size < 2) throw IOException("The selected audio file contains no decoded audio")
-            val sampleBuffer = ByteBuffer.wrap(bytes).order(ByteOrder.LITTLE_ENDIAN)
-            val samples = FloatArray(bytes.size / 2) { sampleBuffer.short / 32768f }
-            return DecodedPcm(
-                AudioFormatInfo(sampleRate, channels),
-                samples,
-                if (durationUs > 0) durationUs / 1_000_000.0
-                else samples.size.toDouble() / (sampleRate * channels)
-            )
-        } finally {
-            try { decoder?.stop() } catch (_: Exception) { }
-            try { decoder?.release() } catch (_: Exception) { }
-            extractor.release()
         }
     }
 
