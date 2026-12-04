@@ -1,7 +1,7 @@
 name: Android Debug APK
 
 on:
-  # One draft build is triggered by this workflow-only update.
+  # Draft APK build for the current approved source branch.
   push:
     branches: [sound-styles-feature9]
     paths: [.github/workflows/android.yml]
