@@ -43,7 +43,7 @@ import kotlin.math.sin
 private val Night = Color(0xFF0A0A0A)
 private val Panel = Color(0xFF151515)
 private val PanelRaised = Color(0xFF202020)
-private val Accent = Color(0xFF00FF88)
+private val Accent = Color(0xFF16B9FF)
 private val MicOff = Color(0xFFB83232)
 private val Muted = Color(0xFF9A9A9A)
 private val Titanium = Color(0xFF252B33)
@@ -119,7 +119,8 @@ private fun DigitalDelayApp(engine: AudioEngine, onMicToggle: (Boolean) -> Unit)
     var rightDelayMs by remember { mutableFloatStateOf(450f) }
     var compressorOn by remember { mutableStateOf(false) }
     var compressorAmount by remember { mutableFloatStateOf(0.5f) }
-    var noiseReduction by remember { mutableFloatStateOf(0f) }
+    var noiseReduction by remember { mutableFloatStateOf(0.25f) }
+    var noiseGateOn by remember { mutableStateOf(true) }
     var outputGain by remember { mutableFloatStateOf(engine.outputGain) }
     var outputPeak by remember { mutableFloatStateOf(0f) }
     var tapBpm by remember { mutableIntStateOf(0) }
@@ -163,13 +164,14 @@ private fun DigitalDelayApp(engine: AudioEngine, onMicToggle: (Boolean) -> Unit)
         onDispose { previewPlayer?.stop() }
     }
 
-    LaunchedEffect(selectedDelayMode, delayMs, feedback, echoLevel, reverbMix, reverbSize, reverbDecaySeconds, leftDelayMs, rightDelayMs, dualFeedback, dualMix, compressorOn, compressorAmount, noiseReduction, outputGain, eq60, eq230, eq910, eq3600, eq14000) {
+    LaunchedEffect(selectedDelayMode, delayMs, feedback, echoLevel, reverbMix, reverbSize, reverbDecaySeconds, leftDelayMs, rightDelayMs, dualFeedback, dualMix, compressorOn, compressorAmount, noiseReduction, noiseGateOn, outputGain, eq60, eq230, eq910, eq3600, eq14000) {
         engine.setDualDelay(leftDelayMs, rightDelayMs, dualFeedback, dualMix)
         engine.setPingPong(delayMs, feedback, echoLevel)
         engine.setPedalMode(selectedDelayMode)
         engine.setHallReverb(reverbSize, reverbMix, reverbDecaySeconds)
         engine.setCompressor(compressorOn, compressorAmount)
-        engine.setNoiseReduction(noiseReduction)
+        engine.setNoiseReduction(if (noiseGateOn) noiseReduction else 0f)
+        engine.noiseSuppressorEnabled = noiseGateOn
         engine.outputGain = outputGain
         engine.setEqualizer(Equalizer(eq60, eq230, eq910, eq3600, eq14000))
     }
@@ -232,13 +234,13 @@ private fun DigitalDelayApp(engine: AudioEngine, onMicToggle: (Boolean) -> Unit)
         modifier = Modifier.fillMaxSize()
             .background(Night)
             .verticalScroll(rememberScrollState())
-            .padding(horizontal = 18.dp, vertical = 18.dp),
-        verticalArrangement = Arrangement.spacedBy(18.dp)
+            .padding(horizontal = 12.dp, vertical = 10.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
         Text(
-            "DIGITAL DELAY MAX",
+            "DDM MAX  •  IDRISH",
             color = Accent,
-            style = MaterialTheme.typography.headlineSmall,
+            style = MaterialTheme.typography.titleLarge,
             fontWeight = FontWeight.ExtraBold
         )
 
@@ -247,7 +249,7 @@ private fun DigitalDelayApp(engine: AudioEngine, onMicToggle: (Boolean) -> Unit)
                 micOn = !micOn
                 onMicToggle(micOn)
             },
-            modifier = Modifier.fillMaxWidth().height(82.dp),
+            modifier = Modifier.fillMaxWidth().height(48.dp),
             shape = RoundedCornerShape(18.dp),
             colors = ButtonDefaults.buttonColors(
                 containerColor = if (micOn) Accent else MicOff,
@@ -303,17 +305,8 @@ private fun DigitalDelayApp(engine: AudioEngine, onMicToggle: (Boolean) -> Unit)
                     }
                 }
 
-                SectionPanel("DUAL DELAY • INDEPENDENT CHANNELS") {
-                    SliderControl("LEFT DELAY", "${leftDelayMs.toInt()} ms", leftDelayMs, 1f..1000f) { leftDelayMs = it }
-                    SliderControl("RIGHT DELAY", "${rightDelayMs.toInt()} ms", rightDelayMs, 1f..1000f) { rightDelayMs = it }
-                    SliderControl("FEEDBACK", percent(dualFeedback), dualFeedback, 0f..0.9f) { dualFeedback = it }
-                    SliderControl("MIX", percent(dualMix), dualMix, 0f..1f) { dualMix = it }
-                }
-                SectionPanel("PING PONG • STEREO MOVEMENT") {
-                    SliderControl("DELAY", "${delayMs.toInt()} ms", delayMs, 1f..delayMaxMs) { delayMs = it }
-                    SliderControl("FEEDBACK", percent(feedback), feedback, 0f..0.9f) { feedback = it }
-                    Text("Echo alternates Left → Right → Left. Mix follows the ECHO control above.", color = Muted, style = MaterialTheme.typography.bodySmall)
-                }
+                
+                
                 SectionPanel("TAP TEMPO") {
                     Text(if (tapBpm > 0) "$tapBpm BPM  •  Delay ${delayMs.toInt()} ms" else "Tap in a steady rhythm to set delay time", color = Muted)
                     Button(onClick = ::registerTap, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = Accent, contentColor = Color.Black)) {
@@ -321,24 +314,9 @@ private fun DigitalDelayApp(engine: AudioEngine, onMicToggle: (Boolean) -> Unit)
                     }
                     TextButton(onClick = { tapTimes.clear(); tapBpm = 0 }) { Text("RESET TEMPO", color = Muted) }
                 }
-                SectionPanel("HALL REVERB • LAST IN CHAIN") {
-                    SliderControl("ROOM SIZE", percent(reverbSize), reverbSize, 0f..1f) { reverbSize = it }
-                    SliderControl("WET MIX", percent(reverbMix), reverbMix, 0f..1f) { reverbMix = it }
-                    Text("DRY MIX  ${((1f - reverbMix) * 100).toInt()}%", color = Muted, style = MaterialTheme.typography.bodySmall)
-                    SliderControl("DECAY", "${"%.1f".format(reverbDecaySeconds)} sec", reverbDecaySeconds, 0.5f..8f) { reverbDecaySeconds = it }
-                }
-                PresetQuickButtons(selectedPreset, ::applyVocalPreset)
-                SectionPanel("MASTER OUTPUT • LEVEL MONITOR") {
-                    SliderControl("OUTPUT GAIN", "${"%.1f".format(outputGain)}x", outputGain, 0.5f..3.0f) { outputGain = it }
-                    Text("OUTPUT PEAK  ${(outputPeak * 100).toInt().coerceIn(0, 100)}%", color = Muted, style = MaterialTheme.typography.bodySmall)
-                    LinearProgressIndicator(
-                        progress = outputPeak.coerceIn(0f, 1f),
-                        modifier = Modifier.fillMaxWidth().height(8.dp),
-                        color = Accent,
-                        trackColor = PanelRaised
-                    )
-                    Text("Soft clipping protection is active to reduce harsh overloads. Actual loudness also depends on device volume and microphone hardware.", color = Muted, style = MaterialTheme.typography.bodySmall)
-                }
+                
+                
+                
             }
                 }
             "FX" -> {
@@ -385,6 +363,57 @@ private fun DigitalDelayApp(engine: AudioEngine, onMicToggle: (Boolean) -> Unit)
                 }
             }
             "Files" -> {
+                SectionPanel("MIC NOISE SUPPRESSION • FILE NOISE GATE") {
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                        Text(if (noiseGateOn) "NOISE GATE ON" else "NOISE GATE OFF", color = if (noiseGateOn) Accent else Muted, fontWeight = FontWeight.Bold)
+                        Switch(checked = noiseGateOn, onCheckedChange = { noiseGateOn = it })
+                    }
+                    SliderControl("NOISE REDUCTION LEVEL", percent(noiseReduction), noiseReduction, 0f..1f) { noiseReduction = it }
+                    Text("Mic: Android noise suppression when supported. Files: software noise reduction during effect processing. This is not headphone ANC.", color = Muted, style = MaterialTheme.typography.bodySmall)
+                }
+                SectionPanel("FIVE-BAND EQ • ±12 dB") {
+                    SliderControl("60 Hz • BASS", db(eq60), eq60, -12f..12f) { eq60 = it }
+                    SliderControl("230 Hz", db(eq230), eq230, -12f..12f) { eq230 = it }
+                    SliderControl("910 Hz • MID", db(eq910), eq910, -12f..12f) { eq910 = it }
+                    SliderControl("3.6 kHz", db(eq3600), eq3600, -12f..12f) { eq3600 = it }
+                    SliderControl("14 kHz • TREBLE", db(eq14000), eq14000, -12f..12f) { eq14000 = it }
+                }
+                SectionPanel("COMPRESSOR") {
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                        Text(if (compressorOn) "ON" else "OFF", color = if (compressorOn) Accent else Muted, fontWeight = FontWeight.Bold)
+                        Switch(checked = compressorOn, onCheckedChange = { compressorOn = it })
+                    }
+                    SliderControl("AMOUNT", percent(compressorAmount), compressorAmount, 0f..1f) { compressorAmount = it }
+                }
+                SectionPanel("DUAL DELAY • INDEPENDENT CHANNELS") {
+                                    SliderControl("LEFT DELAY", "${leftDelayMs.toInt()} ms", leftDelayMs, 1f..1000f) { leftDelayMs = it }
+                                    SliderControl("RIGHT DELAY", "${rightDelayMs.toInt()} ms", rightDelayMs, 1f..1000f) { rightDelayMs = it }
+                                    SliderControl("FEEDBACK", percent(dualFeedback), dualFeedback, 0f..0.9f) { dualFeedback = it }
+                                    SliderControl("MIX", percent(dualMix), dualMix, 0f..1f) { dualMix = it }
+                                }
+                SectionPanel("PING PONG • STEREO MOVEMENT") {
+                                    SliderControl("DELAY", "${delayMs.toInt()} ms", delayMs, 1f..delayMaxMs) { delayMs = it }
+                                    SliderControl("FEEDBACK", percent(feedback), feedback, 0f..0.9f) { feedback = it }
+                                    Text("Echo alternates Left → Right → Left. Mix follows the ECHO control above.", color = Muted, style = MaterialTheme.typography.bodySmall)
+                                }
+                SectionPanel("HALL REVERB • LAST IN CHAIN") {
+                                    SliderControl("ROOM SIZE", percent(reverbSize), reverbSize, 0f..1f) { reverbSize = it }
+                                    SliderControl("WET MIX", percent(reverbMix), reverbMix, 0f..1f) { reverbMix = it }
+                                    Text("DRY MIX  ${((1f - reverbMix) * 100).toInt()}%", color = Muted, style = MaterialTheme.typography.bodySmall)
+                                    SliderControl("DECAY", "${"%.1f".format(reverbDecaySeconds)} sec", reverbDecaySeconds, 0.5f..8f) { reverbDecaySeconds = it }
+                                }
+                SectionPanel("MASTER OUTPUT • LEVEL MONITOR") {
+                                    SliderControl("OUTPUT GAIN", "${"%.1f".format(outputGain)}x", outputGain, 0.5f..3.0f) { outputGain = it }
+                                    Text("OUTPUT PEAK  ${(outputPeak * 100).toInt().coerceIn(0, 100)}%", color = Muted, style = MaterialTheme.typography.bodySmall)
+                                    LinearProgressIndicator(
+                                        progress = outputPeak.coerceIn(0f, 1f),
+                                        modifier = Modifier.fillMaxWidth().height(8.dp),
+                                        color = Accent,
+                                        trackColor = PanelRaised
+                                    )
+                                    Text("Soft clipping protection is active to reduce harsh overloads. Actual loudness also depends on device volume and microphone hardware.", color = Muted, style = MaterialTheme.typography.bodySmall)
+                                }
+                PresetQuickButtons(selectedPreset, ::applyVocalPreset)
                 SectionPanel("FILE ECHO • IMPORT") {
                     Text(selectedAudioUri?.lastPathSegment ?: "No audio file selected", color = Color.White)
                     Button(
@@ -484,11 +513,10 @@ private fun DigitalDelayApp(engine: AudioEngine, onMicToggle: (Boolean) -> Unit)
                 .padding(6.dp),
             horizontalArrangement = Arrangement.spacedBy(4.dp)
         ) {
-            listOf("Live", "FX", "Presets", "Files").forEach { tab ->
-                NavigationChip(tab, selectedTab == tab, Modifier.weight(1f)) { selectedTab = tab }
-            }
+            NavigationChip("1 • LIVE PEDAL", selectedTab == "Live", Modifier.weight(1f)) { selectedTab = "Live" }
+            NavigationChip("2 • FILE & EFFECTS", selectedTab == "Files", Modifier.weight(1f)) { selectedTab = "Files" }
         }
-        Text("MIC → DUAL DELAY → PING PONG → HALL REVERB → STEREO OUTPUT", color = Accent, style = MaterialTheme.typography.labelSmall)
+        Text(if (selectedTab == "Live") "LIVE PEDAL  •  MIC → DELAY → STEREO OUTPUT" else "FILE PROCESSOR  •  EFFECTS → WAV EXPORT", color = Accent, style = MaterialTheme.typography.labelSmall)
     }
 }
 
@@ -512,7 +540,7 @@ private fun RotaryKnob(
     ) {
         Text(label, color = Color.White, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.labelLarge)
         Canvas(
-            modifier = Modifier.size(124.dp)
+            modifier = Modifier.size(88.dp)
                 .pointerInput(range) {
                     detectDragGestures { change, dragAmount ->
                         change.consume()
@@ -577,8 +605,8 @@ private fun RotaryKnob(
 @Composable
 private fun SectionPanel(title: String, content: @Composable ColumnScope.() -> Unit) {
     Column(
-        modifier = Modifier.fillMaxWidth().background(Panel, RoundedCornerShape(18.dp)).padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
+        modifier = Modifier.fillMaxWidth().background(Panel, RoundedCornerShape(18.dp)).padding(11.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
         Text(title, color = Accent, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
         content()
