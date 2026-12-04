@@ -27,6 +27,7 @@ class AudioEngine {
     val reverbProcessor = ReverbProcessor(SAMPLE_RATE)
     private val rightReverbProcessor = ReverbProcessor(SAMPLE_RATE)
     val equalizerProcessor = EqualizerProcessor(SAMPLE_RATE)
+    val dynamicsProcessor = DynamicsProcessor()
 
     private val running = AtomicBoolean(false)
     private var recorder: AudioRecord? = null
@@ -37,6 +38,33 @@ class AudioEngine {
 
     @Volatile var inputGain: Float = 1f
         set(value) { field = value.coerceIn(0.1f, 3f) }
+
+    @Volatile var noiseSuppressorEnabled: Boolean = true
+        set(value) {
+            field = value
+            try { noiseSuppressor?.enabled = value } catch (_: Exception) { }
+        }
+
+    fun setCompressor(enabled: Boolean, amount: Float) {
+        dynamicsProcessor.compressorEnabled = enabled
+        dynamicsProcessor.compressorAmount = amount
+    }
+
+    fun setNoiseReduction(amount: Float) {
+        dynamicsProcessor.noiseReduction = amount
+    }
+
+    fun setReverb(roomSize: Float, mix: Float) {
+        reverbProcessor.roomSize = roomSize
+        rightReverbProcessor.roomSize = roomSize
+        reverbProcessor.mix = mix
+        rightReverbProcessor.mix = mix
+    }
+
+    fun setDualDelay(leftMs: Float, rightMs: Float) {
+        delayProcessor.leftDelayTimeMs = leftMs
+        delayProcessor.rightDelayTimeMs = rightMs
+    }
 
     fun setDelay(mode: DelayProcessor.Mode, timeMs: Float, feedback: Float, mix: Float) {
         delayProcessor.mode = mode
@@ -119,7 +147,7 @@ class AudioEngine {
                 echoCanceler = AcousticEchoCanceler.create(input.audioSessionId)?.apply { enabled = true }
             }
             if (NoiseSuppressor.isAvailable()) {
-                noiseSuppressor = NoiseSuppressor.create(input.audioSessionId)?.apply { enabled = true }
+                noiseSuppressor = NoiseSuppressor.create(input.audioSessionId)?.apply { enabled = noiseSuppressorEnabled }
             }
             input.startRecording()
             output.play()
@@ -147,6 +175,7 @@ class AudioEngine {
                 for (i in 0 until count) {
                     var sample = inputPcm[i] / 32768f
                     sample = (sample * inputGain).coerceIn(-1f, 1f)
+                    sample = dynamicsProcessor.process(sample)
                     sample = equalizerProcessor.process(sample)
                     delayProcessor.processStereo(sample, sample, stereo)
                     val left = reverbProcessor.process(stereo[0])
@@ -187,6 +216,7 @@ class AudioEngine {
         reverbProcessor.reset()
         rightReverbProcessor.reset()
         equalizerProcessor.reset()
+        dynamicsProcessor.reset()
     }
 
     private fun releaseAudioObjects() {
