@@ -75,10 +75,12 @@ class DelayProcessor(private val sampleRate: Int = 48_000) {
                 rightLine[writeIndex] = right + (delayedR + tap2R * 0.5f) * feedback
             }
             Mode.PING_PONG -> {
-                wetL = delayedR
-                wetR = delayedL
+                // Mono mic is fed into the left delay line; feedback crosses to the right,
+                // then back to the left on the next repeat to create alternating stereo echoes.
+                wetL = delayedL
+                wetR = delayedR
                 leftLine[writeIndex] = left + delayedR * feedback
-                rightLine[writeIndex] = right + delayedL * feedback
+                rightLine[writeIndex] = delayedL * feedback
             }
         }
 
