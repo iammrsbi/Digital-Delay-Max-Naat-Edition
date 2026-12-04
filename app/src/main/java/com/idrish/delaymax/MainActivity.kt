@@ -238,6 +238,7 @@ private fun DigitalDelayApp(engine: AudioEngine, onMicToggle: (Boolean) -> Unit)
 
     fun applyVocalPreset(preset: VocalPreset) {
         selectedPreset = preset.name
+        selectedDelayMode = if (preset.delayMs > 200f) "L" else "M"
         delayMs = preset.delayMs
         feedback = preset.feedback
         echoLevel = preset.echoLevel
