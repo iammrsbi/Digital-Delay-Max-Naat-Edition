@@ -13,9 +13,9 @@ import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.math.roundToInt
 
 /**
- * Live mono microphone engine. Processing order: Mic -> EQ -> Delay -> Reverb -> Speaker.
- * Android audio latency and acoustic feedback depend on the device and route; headphones are
- * strongly recommended when monitoring through a speaker.
+ * Mono microphone input with stereo output.
+ * Signal path: Mic -> 5-band EQ -> stereo Delay -> stereo Reverb -> Output.
+ * Actual latency and available input effects vary by Android device and audio route.
  */
 class AudioEngine {
     companion object {
@@ -25,6 +25,7 @@ class AudioEngine {
 
     val delayProcessor = DelayProcessor(SAMPLE_RATE)
     val reverbProcessor = ReverbProcessor(SAMPLE_RATE)
+    private val rightReverbProcessor = ReverbProcessor(SAMPLE_RATE)
     val equalizerProcessor = EqualizerProcessor(SAMPLE_RATE)
 
     private val running = AtomicBoolean(false)
@@ -48,34 +49,36 @@ class AudioEngine {
 
     @Synchronized fun start(context: Context) {
         if (running.get()) return
-        val inMin = AudioRecord.getMinBufferSize(
+        val inputMin = AudioRecord.getMinBufferSize(
             SAMPLE_RATE, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT
         )
-        val outMin = AudioTrack.getMinBufferSize(
-            SAMPLE_RATE, AudioFormat.CHANNEL_OUT_MONO, AudioFormat.ENCODING_PCM_16BIT
+        val outputMin = AudioTrack.getMinBufferSize(
+            SAMPLE_RATE, AudioFormat.CHANNEL_OUT_STEREO, AudioFormat.ENCODING_PCM_16BIT
         )
-        if (inMin <= 0 || outMin <= 0) return
+        if (inputMin <= 0 || outputMin <= 0) return
 
-        val bufferBytes = maxOf(inMin, outMin, FRAMES_PER_BLOCK * 2) * 2
-        val formatIn = AudioFormat.Builder()
+        val inputBytes = maxOf(inputMin, FRAMES_PER_BLOCK * 2) * 2
+        val outputBytes = maxOf(outputMin, FRAMES_PER_BLOCK * 4) * 2
+        val inputFormat = AudioFormat.Builder()
             .setSampleRate(SAMPLE_RATE).setEncoding(AudioFormat.ENCODING_PCM_16BIT)
             .setChannelMask(AudioFormat.CHANNEL_IN_MONO).build()
-        val formatOut = AudioFormat.Builder()
+        val outputFormat = AudioFormat.Builder()
             .setSampleRate(SAMPLE_RATE).setEncoding(AudioFormat.ENCODING_PCM_16BIT)
-            .setChannelMask(AudioFormat.CHANNEL_OUT_MONO).build()
+            .setChannelMask(AudioFormat.CHANNEL_OUT_STEREO).build()
 
         val input = try {
             AudioRecord.Builder()
                 .setAudioSource(MediaRecorder.AudioSource.VOICE_COMMUNICATION)
-                .setAudioFormat(formatIn).setBufferSizeInBytes(bufferBytes).build()
+                .setAudioFormat(inputFormat).setBufferSizeInBytes(inputBytes).build()
         } catch (_: Exception) { return }
+
         val output = try {
             AudioTrack.Builder()
                 .setAudioAttributes(
                     AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA)
                         .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC).build()
                 )
-                .setAudioFormat(formatOut).setBufferSizeInBytes(bufferBytes)
+                .setAudioFormat(outputFormat).setBufferSizeInBytes(outputBytes)
                 .setTransferMode(AudioTrack.MODE_STREAM).build()
         } catch (_: Exception) {
             input.release()
@@ -108,35 +111,50 @@ class AudioEngine {
 
         worker = Thread {
             Process.setThreadPriority(Process.THREAD_PRIORITY_AUDIO)
-            val pcm = ShortArray(FRAMES_PER_BLOCK)
+            val inputPcm = ShortArray(FRAMES_PER_BLOCK)
+            val outputPcm = ShortArray(FRAMES_PER_BLOCK * 2)
+            val stereo = FloatArray(2)
             while (running.get()) {
                 val count = try {
-                    input.read(pcm, 0, pcm.size, AudioRecord.READ_BLOCKING)
+                    input.read(inputPcm, 0, inputPcm.size, AudioRecord.READ_BLOCKING)
                 } catch (_: Exception) { -1 }
                 if (count <= 0) {
                     if (count < 0) running.set(false)
                     continue
                 }
+
                 for (i in 0 until count) {
-                    var sample = pcm[i] / 32768f
+                    var sample = inputPcm[i] / 32768f
                     sample = (sample * inputGain).coerceIn(-1f, 1f)
                     sample = equalizerProcessor.process(sample)
-                    val delayed = delayProcessor.process(sample)
-                    val processed = reverbProcessor.process(delayed)
-                    pcm[i] = (processed.coerceIn(-1f, 1f) * 32767f).roundToInt()
-                        .coerceIn(Short.MIN_VALUE.toInt(), Short.MAX_VALUE.toInt()).toShort()
+                    delayProcessor.processStereo(sample, sample, stereo)
+                    val left = reverbProcessor.process(stereo[0])
+                    val right = rightReverbProcessor.process(stereo[1])
+                    outputPcm[i * 2] = toPcm16(left)
+                    outputPcm[i * 2 + 1] = toPcm16(right)
                 }
-                var offset = 0
-                while (offset < count && running.get()) {
-                    val written = try {
-                        output.write(pcm, offset, count - offset, AudioTrack.WRITE_BLOCKING)
+
+                var offsetFrames = 0
+                while (offsetFrames < count && running.get()) {
+                    val writtenSamples = try {
+                        output.write(
+                            outputPcm, offsetFrames * 2, (count - offsetFrames) * 2,
+                            AudioTrack.WRITE_BLOCKING
+                        )
                     } catch (_: Exception) { -1 }
-                    if (written <= 0) { running.set(false); break }
-                    offset += written
+                    if (writtenSamples <= 0) {
+                        running.set(false)
+                        break
+                    }
+                    offsetFrames += writtenSamples / 2
                 }
             }
         }.apply { name = "DDM-DSP-Audio"; start() }
     }
+
+    private fun toPcm16(sample: Float): Short =
+        (sample.coerceIn(-1f, 1f) * 32767f).roundToInt()
+            .coerceIn(Short.MIN_VALUE.toInt(), Short.MAX_VALUE.toInt()).toShort()
 
     @Synchronized fun stop() {
         running.set(false)
@@ -146,6 +164,7 @@ class AudioEngine {
         releaseAudioObjects()
         delayProcessor.reset()
         reverbProcessor.reset()
+        rightReverbProcessor.reset()
         equalizerProcessor.reset()
     }
 
