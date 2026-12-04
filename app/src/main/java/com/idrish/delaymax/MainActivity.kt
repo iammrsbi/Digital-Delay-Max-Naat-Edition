@@ -493,12 +493,6 @@ private fun DigitalDelayApp(engine: AudioEngine, onMicToggle: (Boolean) -> Unit)
                     ) { Text("PICK AUDIO FILE") }
                     Text("Supported input: MP3, WAV, M4A/AAC and OGG where Android provides a decoder. Export: WAV only.", color = Muted, style = MaterialTheme.typography.bodySmall)
                 }
-                SectionPanel("ECHO CONTROLS • FILE MODE") {
-                    Text("These are linked to Live Pedal settings. Changes here also update Page 1.", color = Muted, style = MaterialTheme.typography.bodySmall)
-                    SliderControl("D.TIME", "${delayMs.toInt()} ms", delayMs, 1f..delayMaxMs) { delayMs = it }
-                    SliderControl("FEEDBACK", percent(feedback), feedback, 0f..0.9f) { feedback = it }
-                    SliderControl("E.LEVEL", percent(echoLevel), echoLevel, 0f..1f) { echoLevel = it }
-                }
                 SectionPanel("EFFECT PREVIEW") {
                     Text(
                         previewStatus,
@@ -635,6 +629,12 @@ private fun DigitalDelayApp(engine: AudioEngine, onMicToggle: (Boolean) -> Unit)
                             colors = ButtonDefaults.buttonColors(containerColor = PanelRaised, contentColor = Color.White)
                         ) { Text("STOP") }
                     }
+                }
+                SectionPanel("ECHO CONTROLS • FILE MODE") {
+                    Text("These are linked to Live Pedal settings. Changes here also update Page 1.", color = Muted, style = MaterialTheme.typography.bodySmall)
+                    SliderControl("D.TIME", "${delayMs.toInt()} ms", delayMs, 1f..delayMaxMs) { delayMs = it }
+                    SliderControl("FEEDBACK", percent(feedback), feedback, 0f..0.9f) { feedback = it }
+                    SliderControl("E.LEVEL", percent(echoLevel), echoLevel, 0f..1f) { echoLevel = it }
                 }
                 SectionPanel("EXPORT PROCESSED AUDIO") {
                     Text("WAV export only for now. MP3 export is temporarily unavailable; the original file remains unchanged.", color = Muted)
