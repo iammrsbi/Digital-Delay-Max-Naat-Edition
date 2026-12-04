@@ -70,7 +70,7 @@ class MainActivity : ComponentActivity() {
                 android.view.View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY or
                 android.view.View.SYSTEM_UI_FLAG_LAYOUT_STABLE
             )
-        requestedOrientation = android.content.pm.ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE
+        requestedOrientation = android.content.pm.ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
         audioEngine = AudioEngine()
         setContent {
             MaterialTheme(
@@ -307,7 +307,7 @@ private fun DigitalDelayApp(engine: AudioEngine, onMicToggle: (Boolean) -> Unit)
                 }
                 Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(3.dp)) {
                     Text(if (micOn) "● LIVE ACTIVE" else "● STANDBY", color = if (micOn) NeonBlue else Muted, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
-                    Text("HOLOGRAM X", color = Muted, style = MaterialTheme.typography.labelSmall)
+                    Text("۞  NEON ISLAMIC 3D GLOSSY  ۞", color = IslamicGold, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
                 }
             }
         }
@@ -318,15 +318,14 @@ private fun DigitalDelayApp(engine: AudioEngine, onMicToggle: (Boolean) -> Unit)
         }
 
         if (selectedTab == "Live") {
-            Row(
-                modifier = Modifier.fillMaxWidth().weight(1f),
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
-                verticalAlignment = Alignment.Top
+            Column(
+                modifier = Modifier.fillMaxWidth().weight(1f).verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 Column(
-                    modifier = Modifier.weight(1f).fillMaxHeight()
-                        .background(Panel.copy(alpha = 0.72f), RoundedCornerShape(18.dp))
-                        .border(1.dp, NeonBlue.copy(alpha = 0.65f), RoundedCornerShape(18.dp))
+                    modifier = Modifier.fillMaxWidth()
+                        .background(Panel.copy(alpha = 0.82f), RoundedCornerShape(18.dp))
+                        .border(1.dp, IslamicGold.copy(alpha = 0.55f), RoundedCornerShape(18.dp))
                         .padding(5.dp),
                     verticalArrangement = Arrangement.spacedBy(7.dp)
                 ) {
@@ -515,8 +514,8 @@ private fun DigitalDelayApp(engine: AudioEngine, onMicToggle: (Boolean) -> Unit)
                 Text("EFFECT CONTROLS", color = Muted, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
                 Column(
                     modifier = Modifier.fillMaxWidth()
-                        .background(Color(0xFF101D2B), RoundedCornerShape(20.dp))
-                        .border(1.dp, Color(0xFF24465E), RoundedCornerShape(20.dp))
+                        .background(Brush.linearGradient(listOf(Color(0xFF17456A), Color(0xFF0A1B31), Color(0xFF06101F))), RoundedCornerShape(20.dp))
+                        .border(1.dp, IslamicGold.copy(alpha = 0.55f), RoundedCornerShape(20.dp))
                         .padding(vertical = 12.dp, horizontal = 8.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
@@ -547,10 +546,10 @@ private fun DigitalDelayApp(engine: AudioEngine, onMicToggle: (Boolean) -> Unit)
                 
                 }
                 Column(
-                    modifier = Modifier.weight(1f).fillMaxHeight()
-                        .background(Panel.copy(alpha = 0.72f), RoundedCornerShape(18.dp))
-                        .border(1.dp, IslamicGold.copy(alpha = 0.65f), RoundedCornerShape(18.dp))
-                        .padding(8.dp).verticalScroll(rememberScrollState()),
+                    modifier = Modifier.fillMaxWidth()
+                        .background(Panel.copy(alpha = 0.82f), RoundedCornerShape(18.dp))
+                        .border(1.dp, IslamicGold.copy(alpha = 0.75f), RoundedCornerShape(18.dp))
+                        .padding(8.dp),
                     verticalArrangement = Arrangement.spacedBy(7.dp)
                 ) {
                     Text("PICK FILE", color = IslamicGold, fontWeight = FontWeight.Black, style = MaterialTheme.typography.titleMedium)
