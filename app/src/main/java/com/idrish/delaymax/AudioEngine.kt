@@ -15,7 +15,7 @@ import kotlin.math.roundToInt
 
 /**
  * Mono microphone input with stereo output.
- * Signal path: Mic -> 5-band EQ -> stereo Delay -> stereo Reverb -> Output.
+ * Signal path: Mic -> Dynamics -> 5-band EQ -> stereo Delay -> stereo Reverb -> Master Gain/Limiter -> Output.
  * Actual latency and available input effects vary by Android device and audio route.
  */
 class AudioEngine {
@@ -65,11 +65,13 @@ class AudioEngine {
         dynamicsProcessor.noiseReduction = amount
     }
 
-    fun setReverb(roomSize: Float, mix: Float) {
+    fun setReverb(roomSize: Float, mix: Float, decay: Float = reverbProcessor.decay) {
         reverbProcessor.roomSize = roomSize
         rightReverbProcessor.roomSize = roomSize
         reverbProcessor.mix = mix
         rightReverbProcessor.mix = mix
+        reverbProcessor.decay = decay
+        rightReverbProcessor.decay = decay
     }
 
     fun setDualDelay(leftMs: Float, rightMs: Float) {
