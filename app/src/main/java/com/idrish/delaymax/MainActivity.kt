@@ -63,6 +63,14 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        @Suppress("DEPRECATION")
+        window.decorView.systemUiVisibility = (
+            android.view.View.SYSTEM_UI_FLAG_FULLSCREEN or
+                android.view.View.SYSTEM_UI_FLAG_HIDE_NAVIGATION or
+                android.view.View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY or
+                android.view.View.SYSTEM_UI_FLAG_LAYOUT_STABLE
+            )
+        requestedOrientation = android.content.pm.ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE
         audioEngine = AudioEngine()
         setContent {
             MaterialTheme(
@@ -278,18 +286,18 @@ private fun DigitalDelayApp(engine: AudioEngine, onMicToggle: (Boolean) -> Unit)
     Column(
         modifier = Modifier.fillMaxSize()
             .background(Brush.verticalGradient(listOf(Color(0xFF020611), Color(0xFF071B34), Color(0xFF03101F))))
-            .padding(horizontal = 10.dp, vertical = 8.dp),
-        verticalArrangement = Arrangement.spacedBy(7.dp)
+            .padding(horizontal = 7.dp, vertical = 4.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp)
     ) {
         Surface(
-            modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(20.dp),
+            modifier = Modifier.fillMaxWidth().heightIn(max = 66.dp),
+            shape = RoundedCornerShape(16.dp),
             color = Titanium,
             shadowElevation = 14.dp,
             border = androidx.compose.foundation.BorderStroke(1.dp, IslamicGold.copy(alpha = 0.72f))
         ) {
             Row(
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 10.dp),
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 5.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
@@ -319,7 +327,7 @@ private fun DigitalDelayApp(engine: AudioEngine, onMicToggle: (Boolean) -> Unit)
                     modifier = Modifier.weight(1f).fillMaxHeight()
                         .background(Panel.copy(alpha = 0.72f), RoundedCornerShape(18.dp))
                         .border(1.dp, NeonBlue.copy(alpha = 0.65f), RoundedCornerShape(18.dp))
-                        .padding(8.dp).verticalScroll(rememberScrollState()),
+                        .padding(5.dp),
                     verticalArrangement = Arrangement.spacedBy(7.dp)
                 ) {
                     Text("LIVE MIC", color = NeonBlue, fontWeight = FontWeight.Black, style = MaterialTheme.typography.titleMedium)
@@ -333,7 +341,7 @@ private fun DigitalDelayApp(engine: AudioEngine, onMicToggle: (Boolean) -> Unit)
                     micOn = !micOn
                     onMicToggle(micOn)
                 },
-                modifier = Modifier.weight(1.2f).height(54.dp),
+                modifier = Modifier.weight(1.2f).height(42.dp),
                 shape = RoundedCornerShape(14.dp),
                 colors = ButtonDefaults.buttonColors(
                     containerColor = if (micOn) Accent else MicOff,
@@ -353,7 +361,7 @@ private fun DigitalDelayApp(engine: AudioEngine, onMicToggle: (Boolean) -> Unit)
                 Surface(
                     onClick = { voiceMenuOpen = true },
                     enabled = selectedTab == "Live",
-                    modifier = Modifier.fillMaxWidth().height(54.dp),
+                    modifier = Modifier.fillMaxWidth().height(42.dp),
                     shape = RoundedCornerShape(14.dp),
                     color = Color(0xFF101F30),
                     border = androidx.compose.foundation.BorderStroke(1.dp, NeonBlue)
@@ -434,8 +442,8 @@ private fun DigitalDelayApp(engine: AudioEngine, onMicToggle: (Boolean) -> Unit)
         }
 
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Button(onClick = { bypassOn = !bypassOn; engine.setBypass(bypassOn) }, modifier = Modifier.weight(1.35f).height(62.dp), shape = RoundedCornerShape(12.dp), colors = ButtonDefaults.buttonColors(containerColor = if (bypassOn) Color(0xFFFFB000) else Accent, contentColor = Color.Black)) { Text(if (bypassOn) "BYPASS ON" else "PEDAL BYPASS", fontWeight = FontWeight.Black) }
-                    Surface(modifier = Modifier.weight(1f).height(62.dp).pointerInput(screenLocked) { detectTapGestures(onLongPress = { screenLocked = !screenLocked }) }, shape = RoundedCornerShape(12.dp), color = if (screenLocked) Color(0xFF7A2D2D) else Titanium, border = androidx.compose.foundation.BorderStroke(1.dp, NeonBlue)) {
+                    Button(onClick = { bypassOn = !bypassOn; engine.setBypass(bypassOn) }, modifier = Modifier.weight(1.35f).height(42.dp), shape = RoundedCornerShape(12.dp), colors = ButtonDefaults.buttonColors(containerColor = if (bypassOn) Color(0xFFFFB000) else Accent, contentColor = Color.Black)) { Text(if (bypassOn) "BYPASS ON" else "PEDAL BYPASS", fontWeight = FontWeight.Black) }
+                    Surface(modifier = Modifier.weight(1f).height(42.dp).pointerInput(screenLocked) { detectTapGestures(onLongPress = { screenLocked = !screenLocked }) }, shape = RoundedCornerShape(12.dp), color = if (screenLocked) Color(0xFF7A2D2D) else Titanium, border = androidx.compose.foundation.BorderStroke(1.dp, NeonBlue)) {
                         Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) { Text(if (screenLocked) "LOCKED" else "HOLD TO LOCK", color = Color.White, fontWeight = FontWeight.Bold); Text("SCREEN LOCK", color = NeonBlue, style = MaterialTheme.typography.labelSmall) }
                     }
                 }
@@ -456,7 +464,7 @@ private fun DigitalDelayApp(engine: AudioEngine, onMicToggle: (Boolean) -> Unit)
                     }
                     DigitalRangeControl("D.TIME", "${delayMs.toInt()} ms", delayMs, 1f..delayMaxMs, maxOf(1f, delayMaxMs / 100f), Modifier.fillMaxWidth()) { delayMs = it }
                     if (selectedDelayMode != "HOLD") {
-                        SectionPanel("SHORT LOOP • RECORD / HOLD / REPEAT / STOP") {
+                        CollapsiblePanel("SHORT LOOP • RECORD / HOLD / REPEAT / STOP") {
                             Text(
                                 when {
                                     !micOn -> "Turn MIC ON before recording the loop"
@@ -520,7 +528,7 @@ private fun DigitalDelayApp(engine: AudioEngine, onMicToggle: (Boolean) -> Unit)
 
                 
                 
-                SectionPanel("TAP TEMPO") {
+                CollapsiblePanel("TAP TEMPO") {
                     Text(if (tapBpm > 0) "$tapBpm BPM  •  ${tapDivision.uppercase()} • ${delayMs.toInt()} ms" else "Tap in a steady rhythm to set delay time", color = Muted)
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                         ModeChip("QUARTER", tapDivision == "Quarter", Modifier.weight(1f)) { tapDivision = "Quarter"; updateDelayFromTap() }
@@ -693,13 +701,13 @@ private fun DigitalDelayApp(engine: AudioEngine, onMicToggle: (Boolean) -> Unit)
                         ) { Text("STOP") }
                     }
                 }
-                SectionPanel("ECHO CONTROLS • FILE MODE") {
+                CollapsiblePanel("ECHO CONTROLS • FILE MODE") {
                     Text("These are linked to Live Pedal settings. Changes here also update Page 1.", color = Muted, style = MaterialTheme.typography.bodySmall)
                     SliderControl("D.TIME", "${delayMs.toInt()} ms", delayMs, 1f..delayMaxMs) { delayMs = it }
                     SliderControl("FEEDBACK", percent(feedback), feedback, 0f..0.9f) { feedback = it }
                     SliderControl("E.LEVEL", percent(echoLevel), echoLevel, 0f..1f) { echoLevel = it }
                 }
-                SectionPanel("EXPORT PROCESSED AUDIO") {
+                CollapsiblePanel("EXPORT PROCESSED AUDIO") {
                     Text("WAV export only for now. MP3 export is temporarily unavailable; the original file remains unchanged.", color = Muted)
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Button(
@@ -711,7 +719,7 @@ private fun DigitalDelayApp(engine: AudioEngine, onMicToggle: (Boolean) -> Unit)
 
                     }
                 }
-                SectionPanel("MIC ANC / NOISE SUPPRESSION • FILE GATE") {
+                CollapsiblePanel("MIC ANC / NOISE SUPPRESSION • FILE GATE") {
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                         Text(if (noiseGateOn) "MIC ANC ON" else "MIC ANC OFF", color = if (noiseGateOn) Accent else Muted, fontWeight = FontWeight.Bold)
                         Switch(checked = noiseGateOn, onCheckedChange = { noiseGateOn = it })
