@@ -276,22 +276,22 @@ private fun DigitalDelayApp(engine: AudioEngine, onMicToggle: (Boolean) -> Unit)
         modifier = Modifier.fillMaxSize()
             .background(Night)
             .verticalScroll(rememberScrollState())
-            .padding(horizontal = 12.dp, vertical = 10.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp)
+            .padding(horizontal = 10.dp, vertical = 8.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
         Surface(
             modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(18.dp),
-            color = Panel,
-            border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF1D5572))
+            shape = RoundedCornerShape(20.dp),
+            color = Titanium,
+            border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF19C8FF))
         ) {
             Row(
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 12.dp),
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 10.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
                 Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    Text("DDM MAX", color = Color.White, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Black)
+                    Text("DDM MAX", color = Color.White, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Black)
                     Text("IDRISH  •  DIGITAL DELAY PROCESSOR", color = NeonBlue, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
                 }
                 Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(3.dp)) {
@@ -311,7 +311,7 @@ private fun DigitalDelayApp(engine: AudioEngine, onMicToggle: (Boolean) -> Unit)
                     micOn = !micOn
                     onMicToggle(micOn)
                 },
-                modifier = Modifier.weight(1.35f).height(58.dp),
+                modifier = Modifier.weight(1.2f).height(54.dp),
                 shape = RoundedCornerShape(14.dp),
                 colors = ButtonDefaults.buttonColors(
                     containerColor = if (micOn) Accent else MicOff,
@@ -331,9 +331,9 @@ private fun DigitalDelayApp(engine: AudioEngine, onMicToggle: (Boolean) -> Unit)
                 Surface(
                     onClick = { voiceMenuOpen = true },
                     enabled = selectedTab == "Live",
-                    modifier = Modifier.fillMaxWidth().height(58.dp),
+                    modifier = Modifier.fillMaxWidth().height(54.dp),
                     shape = RoundedCornerShape(14.dp),
-                    color = Panel,
+                    color = Color(0xFF101F30),
                     border = androidx.compose.foundation.BorderStroke(1.dp, NeonBlue)
                 ) {
                     Column(
@@ -488,9 +488,10 @@ private fun DigitalDelayApp(engine: AudioEngine, onMicToggle: (Boolean) -> Unit)
                 Text("EFFECT CONTROLS", color = Muted, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
                 Column(
                     modifier = Modifier.fillMaxWidth()
-                        .background(Panel, RoundedCornerShape(22.dp))
-                        .padding(vertical = 18.dp, horizontal = 8.dp),
-                    verticalArrangement = Arrangement.spacedBy(20.dp)
+                        .background(Color(0xFF101D2B), RoundedCornerShape(20.dp))
+                        .border(1.dp, Color(0xFF24465E), RoundedCornerShape(20.dp))
+                        .padding(vertical = 12.dp, horizontal = 8.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
                         DigitalRangeControl("FEEDBACK", percent(feedback), feedback, 0f..0.9f, 0.05f, Modifier.weight(1f)) { feedback = it }
@@ -815,11 +816,11 @@ private fun RotaryKnob(
     Column(
         modifier = modifier.padding(horizontal = 4.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(7.dp)
+        verticalArrangement = Arrangement.spacedBy(5.dp)
     ) {
         Text(label, color = Color.White, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.labelLarge)
         Canvas(
-            modifier = Modifier.size(88.dp)
+            modifier = Modifier.size(76.dp)
                 .pointerInput(range) {
                     detectDragGestures { change, dragAmount ->
                         change.consume()
@@ -890,8 +891,9 @@ private fun CollapsiblePanel(
     var expanded by remember(title) { mutableStateOf(expandedByDefault) }
     Column(
         modifier = Modifier.fillMaxWidth()
-            .background(Panel, RoundedCornerShape(16.dp))
-            .padding(horizontal = 11.dp, vertical = 8.dp),
+            .background(Color(0xFF101D2B), RoundedCornerShape(16.dp))
+            .border(1.dp, Color(0xFF203B52), RoundedCornerShape(16.dp))
+            .padding(horizontal = 12.dp, vertical = 7.dp),
         verticalArrangement = Arrangement.spacedBy(6.dp)
     ) {
         TextButton(
@@ -911,7 +913,7 @@ private fun CollapsiblePanel(
 @Composable
 private fun SectionPanel(title: String, content: @Composable ColumnScope.() -> Unit) {
     Column(
-        modifier = Modifier.fillMaxWidth().background(Panel, RoundedCornerShape(18.dp)).padding(11.dp),
+        modifier = Modifier.fillMaxWidth().background(Color(0xFF101D2B), RoundedCornerShape(18.dp)).border(1.dp, Color(0xFF24465E), RoundedCornerShape(18.dp)).padding(12.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
         Text(title, color = Accent, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
@@ -930,7 +932,7 @@ private fun DigitalRangeControl(
     onChange: (Float) -> Unit
 ) {
     Column(
-        modifier = modifier.padding(horizontal = 4.dp, vertical = 4.dp),
+        modifier = modifier.padding(horizontal = 3.dp, vertical = 2.dp),
         verticalArrangement = Arrangement.spacedBy(2.dp)
     ) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
