@@ -15,10 +15,17 @@ import kotlin.math.roundToInt
 
 data class AudioFormatInfo(val sampleRate: Int, val channels: Int)
 
+data class AudioSignalStats(val peak: Float, val rms: Float, val sampleCount: Int) {
+    fun display(label: String): String =
+        "$label peak=${"%.6f".format(peak)} (${(peak * 100f).toInt()}%), RMS=${"%.6f".format(rms)}, samples=$sampleCount"
+}
+
 data class ProcessedAudio(
     val format: AudioFormatInfo,
     val samples: FloatArray,
-    val durationSeconds: Double
+    val durationSeconds: Double,
+    val decodedStats: AudioSignalStats,
+    val processedStats: AudioSignalStats
 )
 
 /**
@@ -49,6 +56,7 @@ object AudioFileProcessor {
         outputGain: Float
     ): ProcessedAudio {
         val decoded = decodeWithPlatformCodec(resolver, uri)
+        val decodedStats = measureSignal(decoded.samples)
         val channels = decoded.format.channels
         if (channels !in 1..2) throw IOException("Please choose a mono or stereo audio file")
         if (decoded.samples.isEmpty()) throw IOException("The selected audio file contains no audio")
@@ -100,7 +108,11 @@ object AudioFileProcessor {
             result[outputIndex] = softLimit(reverbL.process(ping[0]) * outputGain)
             result[outputIndex + 1] = softLimit(reverbR.process(ping[1]) * outputGain)
         }
-        return ProcessedAudio(AudioFormatInfo(format.sampleRate, outputChannels), result, decoded.durationSeconds)
+        val processedStats = measureSignal(result)
+        return ProcessedAudio(
+            AudioFormatInfo(format.sampleRate, outputChannels), result, decoded.durationSeconds,
+            decodedStats, processedStats
+        )
     }
 
     private data class DecodedPcm(
@@ -212,6 +224,17 @@ object AudioFileProcessor {
                 extractor.release()
             }
         }
+    }
+
+    private fun measureSignal(samples: FloatArray): AudioSignalStats {
+        if (samples.isEmpty()) return AudioSignalStats(0f, 0f, 0)
+        var peak = 0f
+        var sumSquares = 0.0
+        for (sample in samples) {
+            peak = maxOf(peak, abs(sample))
+            sumSquares += sample.toDouble() * sample.toDouble()
+        }
+        return AudioSignalStats(peak, kotlin.math.sqrt(sumSquares / samples.size).toFloat(), samples.size)
     }
 
     private fun softLimit(sample: Float): Float {
