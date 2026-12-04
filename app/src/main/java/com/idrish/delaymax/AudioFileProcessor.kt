@@ -28,9 +28,11 @@ object AudioFileProcessor {
         echoMix: Float,
         reverbSize: Float,
         reverbMix: Float,
+        reverbDecay: Float,
         equalizer: Equalizer,
         compressorEnabled: Boolean,
-        compressorAmount: Float
+        compressorAmount: Float,
+        noiseReduction: Float
     ): ProcessedAudio {
         val bytes = resolver.openInputStream(uri)?.use { input ->
             val output = java.io.ByteArrayOutputStream()
@@ -61,6 +63,7 @@ object AudioFileProcessor {
         val reverbL = ReverbProcessor(format.sampleRate).apply {
             roomSize = reverbSize
             mix = reverbMix
+            decay = reverbDecay
         }
         val reverbR = ReverbProcessor(format.sampleRate).apply {
             roomSize = reverbSize
@@ -71,13 +74,14 @@ object AudioFileProcessor {
         val dynamics = DynamicsProcessor().apply {
             this.compressorEnabled = compressorEnabled
             this.compressorAmount = compressorAmount
+            this.noiseReduction = noiseReduction
         }
         val source = decoded.samples
         val result = FloatArray(source.size)
         if (channels == 1) {
             for (frame in 0 until decoded.frames) {
                 var sample = dynamics.process(source[frame])
-                sample = eq.process(sample)
+                sample = eqL.process(sample)
                 sample = delay.process(sample)
                 result[frame] = reverbL.process(sample)
             }
