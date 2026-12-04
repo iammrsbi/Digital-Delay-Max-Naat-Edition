@@ -151,11 +151,18 @@ private fun DigitalDelayApp(engine: AudioEngine, onMicToggle: (Boolean) -> Unit)
     var fileMessage by remember { mutableStateOf("Choose an audio file (MP3, WAV, M4A, AAC or OGG; device codec support required)") }
     var previewPlayer by remember { mutableStateOf<PcmPreviewPlayer?>(null) }
     var previewPaused by remember { mutableStateOf(false) }
+    var previewPositionMs by remember { mutableLongStateOf(0L) }
+    var previewStatus by remember { mutableStateOf("Select a file, then apply effects") }
 
     val openAudioLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-        selectedAudioUri = uri
+        previewPlayer?.stop()
+        previewPlayer = null
+        previewPaused = false
+        previewPositionMs = 0L
         processedAudio = null
-        fileMessage = if (uri != null) "File selected: ${uri.lastPathSegment ?: "Audio"}" else "No file selected"
+        selectedAudioUri = uri
+        previewStatus = if (uri != null) "File selected • Apply effects to prepare preview" else "No file selected"
+        fileMessage = previewStatus
     }
     val saveWavLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("audio/wav")) { uri ->
         val audio = processedAudio
@@ -538,8 +545,29 @@ private fun DigitalDelayApp(engine: AudioEngine, onMicToggle: (Boolean) -> Unit)
                     Text("Supported input: MP3, WAV, M4A/AAC and OGG where Android provides a decoder. Export: WAV only.", color = Muted, style = MaterialTheme.typography.bodySmall)
                 }
                 SectionPanel("EFFECT PREVIEW") {
-                    Text(fileMessage, color = if (fileMessage.contains("failed", true)) MicOff else Muted)
-                    processedAudio?.let { Text("FILE DURATION • ${"%.1f".format(it.durationSeconds)} sec", color = Accent, fontWeight = FontWeight.Bold) }
+                    Text(
+                        previewStatus,
+                        color = when {
+                            previewStatus.contains("error", true) || previewStatus.contains("failed", true) -> MicOff
+                            previewStatus.startsWith("Playing") -> Accent
+                            else -> Muted
+                        },
+                        fontWeight = FontWeight.SemiBold
+                    )
+                    processedAudio?.let { audio ->
+                        val durationMs = (audio.durationSeconds * 1000.0).toLong()
+                        Text(
+                            "${formatAudioTime(previewPositionMs.toDouble())} / ${formatAudioTime(durationMs.toDouble())}",
+                            color = Accent,
+                            fontWeight = FontWeight.Bold
+                        )
+                        LinearProgressIndicator(
+                            progress = { if (durationMs > 0) (previewPositionMs.toFloat() / durationMs).coerceIn(0f, 1f) else 0f },
+                            modifier = Modifier.fillMaxWidth().height(6.dp),
+                            color = Accent,
+                            trackColor = PanelRaised
+                        )
+                    }
                     Button(
                         onClick = {
                             val uri = selectedAudioUri
@@ -558,13 +586,17 @@ private fun DigitalDelayApp(engine: AudioEngine, onMicToggle: (Boolean) -> Unit)
                                             compressorOn, compressorAmount, if (noiseGateOn) noiseReduction else 0f, outputGain
                                         )
                                     }
+                                    previewPlayer?.stop()
+                                    previewPlayer = null
+                                    previewPaused = false
+                                    previewPositionMs = 0L
                                     processedAudio = result
-                                    fileMessage = "Processed ${"%.1f".format(result.durationSeconds)} sec • Ready\n" +
-                                        result.decodedStats.display("DECODED") + "\n" +
-                                        result.processedStats.display("PROCESSED")
+                                    previewStatus = "Ready to play • ${formatAudioTime(result.durationSeconds * 1000.0)}"
+                                    fileMessage = previewStatus
                                 } catch (error: Exception) {
                                     processedAudio = null
-                                    fileMessage = "Processing failed: ${error.message ?: "unsupported audio"}"
+                                    previewStatus = "Processing failed • ${error.message ?: "Unsupported audio"}"
+                                    fileMessage = previewStatus
                                 } finally { fileBusy = false }
                             }
                         },
@@ -579,17 +611,36 @@ private fun DigitalDelayApp(engine: AudioEngine, onMicToggle: (Boolean) -> Unit)
                                 if (audio != null) {
                                     previewPlayer?.stop()
                                     previewPaused = false
-                                    fileMessage = "Starting preview…\n" +
-                                        audio.decodedStats.display("DECODED") + "\n" +
-                                        audio.processedStats.display("PROCESSED")
+                                    previewPositionMs = 0L
+                                    previewStatus = "Playing preview"
+                                    fileMessage = previewStatus
                                     try {
                                         previewPlayer = PcmPreviewPlayer(
-                                            audio.format.sampleRate, audio.format.channels, audio.samples
-                                        ) { diagnostic ->
-                                            scope.launch { fileMessage = fileMessage + "\n" + diagnostic }
-                                        }.also { it.play() }
+                                            audio.format.sampleRate,
+                                            audio.format.channels,
+                                            audio.samples,
+                                            onProgress = { position ->
+                                                scope.launch { previewPositionMs = position }
+                                            },
+                                            onComplete = {
+                                                scope.launch {
+                                                    previewPaused = false
+                                                    previewPositionMs = (audio.durationSeconds * 1000.0).toLong()
+                                                    previewStatus = "Playback complete"
+                                                    fileMessage = previewStatus
+                                                }
+                                            },
+                                            onError = { message ->
+                                                scope.launch {
+                                                    previewPaused = false
+                                                    previewStatus = "Playback error • $message"
+                                                    fileMessage = previewStatus
+                                                }
+                                            }
+                                        ).also { it.play() }
                                     } catch (error: Exception) {
-                                        fileMessage = "AudioTrack initialization failed: ${error.javaClass.simpleName}: ${error.message}"
+                                        previewStatus = "Preview could not start • ${error.message ?: error.javaClass.simpleName}"
+                                        fileMessage = previewStatus
                                     }
                                 }
                             },
@@ -602,10 +653,13 @@ private fun DigitalDelayApp(engine: AudioEngine, onMicToggle: (Boolean) -> Unit)
                                 if (previewPaused) {
                                     previewPlayer?.resume()
                                     previewPaused = false
+                                    previewStatus = "Playing preview"
                                 } else {
                                     previewPlayer?.pause()
                                     previewPaused = true
+                                    previewStatus = "Preview paused"
                                 }
+                                fileMessage = previewStatus
                             },
                             enabled = previewPlayer != null,
                             modifier = Modifier.weight(1f),
@@ -616,7 +670,9 @@ private fun DigitalDelayApp(engine: AudioEngine, onMicToggle: (Boolean) -> Unit)
                                 previewPlayer?.stop()
                                 previewPlayer = null
                                 previewPaused = false
-                                fileMessage = "Preview stopped"
+                                previewPositionMs = 0L
+                                previewStatus = "Preview stopped"
+                                fileMessage = previewStatus
                             },
                             enabled = previewPlayer != null,
                             modifier = Modifier.weight(1f),
@@ -650,6 +706,11 @@ private fun DigitalDelayApp(engine: AudioEngine, onMicToggle: (Boolean) -> Unit)
         }
         Text(if (selectedTab == "Live") "LIVE PEDAL  •  MIC → DELAY → STEREO OUTPUT" else "FILE PROCESSOR  •  EFFECTS → WAV EXPORT", color = Accent, style = MaterialTheme.typography.labelSmall)
     }
+}
+
+private fun formatAudioTime(milliseconds: Double): String {
+    val totalSeconds = (milliseconds / 1000.0).toInt().coerceAtLeast(0)
+    return "%d:%02d".format(totalSeconds / 60, totalSeconds % 60)
 }
 
 @Composable
