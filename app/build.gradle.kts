@@ -10,8 +10,8 @@ android {
         applicationId = "com.idrish.delaymax"
         minSdk = 24
         targetSdk = 35
-        versionCode = 1
-        versionName = "0.1.0"
+        versionCode = 17
+        versionName = "1.7-Test-WAV"
     }
     buildFeatures { compose = true }
     compileOptions {
@@ -30,6 +30,5 @@ dependencies {
     implementation("androidx.lifecycle:lifecycle-runtime-ktx:2.8.7")
     implementation("androidx.lifecycle:lifecycle-viewmodel-compose:2.8.7")
     implementation("androidx.core:core-ktx:1.15.0")
-    implementation("io.github.yuroyami:kiteaudio-codec:0.4.0")
     debugImplementation("androidx.compose.ui:ui-tooling")
 }

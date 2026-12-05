@@ -2,6 +2,8 @@ package com.idrish.delaymax
 
 import android.content.Context
 import android.media.AudioAttributes
+import android.media.AudioDeviceInfo
+import android.media.AudioManager
 import android.media.AudioFormat
 import android.media.AudioRecord
 import android.media.AudioTrack
@@ -10,11 +12,12 @@ import android.media.audiofx.AcousticEchoCanceler
 import android.media.audiofx.NoiseSuppressor
 import android.os.Process
 import java.util.concurrent.atomic.AtomicBoolean
+import kotlin.math.abs
 import kotlin.math.roundToInt
 
 /**
  * Mono microphone input with stereo output.
- * Signal path: Mic -> 5-band EQ -> stereo Delay -> stereo Reverb -> Output.
+ * Signal path: Mic -> Dynamics -> EQ -> Dual Delay -> Ping Pong -> Hall Reverb -> Master Gain/Limiter -> Output.
  * Actual latency and available input effects vary by Android device and audio route.
  */
 class AudioEngine {
@@ -24,10 +27,29 @@ class AudioEngine {
     }
 
     val delayProcessor = DelayProcessor(SAMPLE_RATE)
+    val pingPongProcessor = DelayProcessor(SAMPLE_RATE)
     val reverbProcessor = ReverbProcessor(SAMPLE_RATE)
     private val rightReverbProcessor = ReverbProcessor(SAMPLE_RATE)
     val equalizerProcessor = EqualizerProcessor(SAMPLE_RATE)
     val dynamicsProcessor = DynamicsProcessor()
+
+    init {
+        delayProcessor.mode = DelayProcessor.Mode.DUAL
+        delayProcessor.leftDelayTimeMs = 320f
+        delayProcessor.rightDelayTimeMs = 450f
+        delayProcessor.feedback = 0.18f
+        delayProcessor.mix = 0.22f
+        pingPongProcessor.mode = DelayProcessor.Mode.PING_PONG
+        pingPongProcessor.delayTimeMs = 380f
+        pingPongProcessor.feedback = 0.15f
+        pingPongProcessor.mix = 0.20f
+        reverbProcessor.roomSize = 0.75f
+        rightReverbProcessor.roomSize = 0.75f
+        reverbProcessor.mix = 0.16f
+        rightReverbProcessor.mix = 0.16f
+        reverbProcessor.decaySeconds = 2.8f
+        rightReverbProcessor.decaySeconds = 2.8f
+    }
 
     private val running = AtomicBoolean(false)
     private var recorder: AudioRecord? = null
@@ -38,6 +60,38 @@ class AudioEngine {
 
     @Volatile var inputGain: Float = 1f
         set(value) { field = value.coerceIn(0.1f, 3f) }
+
+    @Volatile var outputRoute: String = "SPEAKER"
+
+    @Volatile var outputGain: Float = 1.0f
+        set(value) { field = value.coerceIn(0.5f, 3.0f) }
+
+    @Volatile var outputPeak: Float = 0f
+        private set
+    @Volatile private var effectsBypassed: Boolean = false
+
+    fun setBypass(enabled: Boolean) { effectsBypassed = enabled }
+
+    fun beginHoldRecording(periodMs: Float) {
+        pingPongProcessor.mode = DelayProcessor.Mode.HOLD
+        pingPongProcessor.beginHoldRecording(periodMs)
+    }
+
+    fun isHoldReady(): Boolean = pingPongProcessor.isHoldReady()
+
+    fun setHold(enabled: Boolean) { pingPongProcessor.setHold(enabled) }
+
+    fun stopHoldRecording() { pingPongProcessor.stopHoldRecording() }
+
+    fun setPedalMode(modeName: String) {
+        pingPongProcessor.mode = when (modeName) {
+            "Modulate" -> DelayProcessor.Mode.MODULATE
+            "Analog" -> DelayProcessor.Mode.ANALOG
+            "HOLD" -> DelayProcessor.Mode.HOLD
+            else -> DelayProcessor.Mode.PING_PONG
+        }
+    }
+
 
     @Volatile var noiseSuppressorEnabled: Boolean = true
         set(value) {
@@ -54,16 +108,37 @@ class AudioEngine {
         dynamicsProcessor.noiseReduction = amount
     }
 
-    fun setReverb(roomSize: Float, mix: Float) {
+    fun setReverb(roomSize: Float, mix: Float, decay: Float = reverbProcessor.decay) {
         reverbProcessor.roomSize = roomSize
         rightReverbProcessor.roomSize = roomSize
         reverbProcessor.mix = mix
         rightReverbProcessor.mix = mix
+        reverbProcessor.decay = decay
+        rightReverbProcessor.decay = decay
     }
 
-    fun setDualDelay(leftMs: Float, rightMs: Float) {
+    fun setDualDelay(leftMs: Float, rightMs: Float, feedback: Float = 0.35f, mix: Float = 0.40f) {
+        delayProcessor.mode = DelayProcessor.Mode.DUAL
         delayProcessor.leftDelayTimeMs = leftMs
         delayProcessor.rightDelayTimeMs = rightMs
+        delayProcessor.feedback = feedback
+        delayProcessor.mix = mix
+    }
+
+    fun setPingPong(delayMs: Float, feedback: Float, mix: Float) {
+        pingPongProcessor.mode = DelayProcessor.Mode.PING_PONG
+        pingPongProcessor.delayTimeMs = delayMs
+        pingPongProcessor.feedback = feedback
+        pingPongProcessor.mix = mix
+    }
+
+    fun setHallReverb(roomSize: Float, wetMix: Float, decaySeconds: Float) {
+        reverbProcessor.roomSize = roomSize
+        rightReverbProcessor.roomSize = roomSize
+        reverbProcessor.mix = wetMix
+        rightReverbProcessor.mix = wetMix
+        reverbProcessor.decaySeconds = decaySeconds
+        rightReverbProcessor.decaySeconds = decaySeconds
     }
 
     fun setDelay(mode: DelayProcessor.Mode, timeMs: Float, feedback: Float, mix: Float) {
@@ -76,10 +151,10 @@ class AudioEngine {
     fun setEqualizer(gains: Equalizer) = equalizerProcessor.setGains(gains)
 
     fun applyPreset(preset: VocalPreset) {
-        delayProcessor.mode = DelayProcessor.Mode.SINGLE
-        delayProcessor.delayTimeMs = preset.delayMs
-        delayProcessor.feedback = preset.feedback
-        delayProcessor.mix = preset.echoLevel
+        pingPongProcessor.mode = DelayProcessor.Mode.PING_PONG
+        pingPongProcessor.delayTimeMs = preset.delayMs
+        pingPongProcessor.feedback = preset.feedback
+        pingPongProcessor.mix = preset.echoLevel
         reverbProcessor.mix = preset.reverbMix
         rightReverbProcessor.mix = preset.reverbMix
         reverbProcessor.decay = preset.reverbDecay
@@ -116,9 +191,15 @@ class AudioEngine {
             .setChannelMask(AudioFormat.CHANNEL_OUT_STEREO).build()
 
         val input = try {
-            AudioRecord.Builder()
-                .setAudioSource(MediaRecorder.AudioSource.VOICE_COMMUNICATION)
-                .setAudioFormat(inputFormat).setBufferSizeInBytes(inputBytes).build()
+            // Use Android's communication capture path so supported devices can apply
+            // acoustic echo cancellation and voice-oriented capture processing.
+            try {
+                AudioRecord.Builder().setAudioSource(MediaRecorder.AudioSource.VOICE_COMMUNICATION)
+                    .setAudioFormat(inputFormat).setBufferSizeInBytes(inputBytes).build()
+            } catch (_: Exception) {
+                AudioRecord.Builder().setAudioSource(MediaRecorder.AudioSource.MIC)
+                    .setAudioFormat(inputFormat).setBufferSizeInBytes(inputBytes).build()
+            }
         } catch (_: Exception) { return }
 
         val output = try {
@@ -143,7 +224,28 @@ class AudioEngine {
         recorder = input
         player = output
         try {
-            if (AcousticEchoCanceler.isAvailable()) {
+            // Always prefer the phone's built-in microphone, even when a Bluetooth
+            // headset is connected for output.
+            val builtInMic = (context.getSystemService(Context.AUDIO_SERVICE) as AudioManager)
+                .getDevices(AudioManager.GET_DEVICES_INPUTS)
+                .firstOrNull { it.type == AudioDeviceInfo.TYPE_BUILTIN_MIC }
+            if (builtInMic != null) input.setPreferredDevice(builtInMic)
+
+            // Route only playback. Bluetooth is output-only; microphone stays on the phone.
+            val outputDevices = (context.getSystemService(Context.AUDIO_SERVICE) as AudioManager)
+                .getDevices(AudioManager.GET_DEVICES_OUTPUTS)
+            val requestedOutput = if (outputRoute == "BLUETOOTH") {
+                outputDevices.firstOrNull {
+                    it.type == AudioDeviceInfo.TYPE_BLUETOOTH_A2DP ||
+                    (android.os.Build.VERSION.SDK_INT >= 31 && it.type == AudioDeviceInfo.TYPE_BLE_SPEAKER)
+                }
+            } else {
+                outputDevices.firstOrNull { it.type == AudioDeviceInfo.TYPE_BUILTIN_SPEAKER }
+            }
+            requestedOutput?.let { output.setPreferredDevice(it) }
+            // Protect the built-in mic from speaker-to-mic acoustic feedback where supported.
+            // AEC may reduce some room-return from the speaker; Bluetooth output avoids this path.
+            if (outputRoute == "SPEAKER" && AcousticEchoCanceler.isAvailable()) {
                 echoCanceler = AcousticEchoCanceler.create(input.audioSessionId)?.apply { enabled = true }
             }
             if (NoiseSuppressor.isAvailable()) {
@@ -163,6 +265,7 @@ class AudioEngine {
             val inputPcm = ShortArray(FRAMES_PER_BLOCK)
             val outputPcm = ShortArray(FRAMES_PER_BLOCK * 2)
             val stereo = FloatArray(2)
+            val pingPong = FloatArray(2)
             while (running.get()) {
                 val count = try {
                     input.read(inputPcm, 0, inputPcm.size, AudioRecord.READ_BLOCKING)
@@ -178,8 +281,11 @@ class AudioEngine {
                     sample = dynamicsProcessor.process(sample)
                     sample = equalizerProcessor.process(sample)
                     delayProcessor.processStereo(sample, sample, stereo)
-                    val left = reverbProcessor.process(stereo[0])
-                    val right = rightReverbProcessor.process(stereo[1])
+                    pingPongProcessor.processStereo(stereo[0], stereo[1], pingPong)
+                    val left = if (effectsBypassed) softLimit(sample * outputGain) else softLimit(reverbProcessor.process(pingPong[0]) * outputGain)
+                    val right = if (effectsBypassed) softLimit(sample * outputGain) else softLimit(rightReverbProcessor.process(pingPong[1]) * outputGain)
+                    val peak = maxOf(abs(left), abs(right))
+                    outputPeak = maxOf(outputPeak * 0.92f, peak)
                     outputPcm[i * 2] = toPcm16(left)
                     outputPcm[i * 2 + 1] = toPcm16(right)
                 }
@@ -202,6 +308,14 @@ class AudioEngine {
         }.apply { name = "DDM-DSP-Audio"; start() }
     }
 
+    /** Soft-knee ceiling limits overloads while allowing the master gain to lift quiet output. */
+    private fun softLimit(sample: Float): Float {
+        val magnitude = abs(sample)
+        if (magnitude <= 0.88f) return sample
+        val limited = 0.88f + 0.12f * (1f - kotlin.math.exp(-((magnitude - 0.88f) / 0.12f)))
+        return (if (sample < 0f) -limited else limited).coerceIn(-0.999f, 0.999f)
+    }
+
     private fun toPcm16(sample: Float): Short =
         (sample.coerceIn(-1f, 1f) * 32767f).roundToInt()
             .coerceIn(Short.MIN_VALUE.toInt(), Short.MAX_VALUE.toInt()).toShort()
@@ -213,10 +327,12 @@ class AudioEngine {
         worker = null
         releaseAudioObjects()
         delayProcessor.reset()
+        pingPongProcessor.reset()
         reverbProcessor.reset()
         rightReverbProcessor.reset()
         equalizerProcessor.reset()
         dynamicsProcessor.reset()
+        outputPeak = 0f
     }
 
     private fun releaseAudioObjects() {

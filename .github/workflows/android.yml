@@ -1,9 +1,10 @@
 name: Android Debug APK
 
 on:
+  # Draft APK build for the current approved source branch.
   push:
-    branches:
-      - main
+    branches: [sound-styles-feature9]
+    paths: [.github/workflows/android.yml, app/src/main/java/com/idrish/delaymax/MainActivity.kt]
   workflow_dispatch:
 
 permissions:
