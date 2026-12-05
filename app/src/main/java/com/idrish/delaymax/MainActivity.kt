@@ -145,7 +145,7 @@ private fun DigitalDelayApp(engine: AudioEngine, onMicToggle: (Boolean) -> Unit)
     var compressorOn by remember { mutableStateOf(false) }
     var compressorAmount by remember { mutableFloatStateOf(0.5f) }
     var noiseReduction by remember { mutableFloatStateOf(0.25f) }
-    var noiseGateOn by remember { mutableStateOf(false) }
+    var noiseGateOn by remember { mutableStateOf(true) }
     var outputGain by remember { mutableFloatStateOf(engine.outputGain) }
     var outputPeak by remember { mutableFloatStateOf(0f) }
     var tapBpm by remember { mutableIntStateOf(0) }
