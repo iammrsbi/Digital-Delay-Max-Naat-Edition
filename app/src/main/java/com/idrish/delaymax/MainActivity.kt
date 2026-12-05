@@ -224,6 +224,21 @@ private fun DigitalDelayApp(engine: AudioEngine, onMicToggle: (Boolean) -> Unit)
         outputPeak = 0f
     }
 
+    LaunchedEffect(micOn, selectedOutputRoute) {
+        while (micOn && selectedOutputRoute == "BLUETOOTH") {
+            val bluetoothAvailable = audioManager.getDevices(AudioManager.GET_DEVICES_OUTPUTS).any {
+                it.type == android.media.AudioDeviceInfo.TYPE_BLUETOOTH_A2DP ||
+                    (android.os.Build.VERSION.SDK_INT >= 31 && it.type == android.media.AudioDeviceInfo.TYPE_BLE_SPEAKER)
+            }
+            outputRouteMessage = if (bluetoothAvailable) {
+                "Bluetooth output device available • phone mic remains selected"
+            } else {
+                "Bluetooth disconnected • reconnect to use Bluetooth output"
+            }
+            delay(1000)
+        }
+    }
+
     LaunchedEffect(holdRecording, micOn) {
         while (holdRecording && micOn && !holdReady) {
             holdReady = engine.isHoldReady()
@@ -453,7 +468,7 @@ private fun DigitalDelayApp(engine: AudioEngine, onMicToggle: (Boolean) -> Unit)
                             if (bluetoothAvailable) {
                                 selectedOutputRoute = "BLUETOOTH"
                                 engine.outputRoute = "BLUETOOTH"
-                                outputRouteMessage = "Bluetooth output selected • Phone mic remains active"
+                                outputRouteMessage = "Bluetooth output requested • Phone mic remains selected"
                                 if (micOn) { engine.stop(); engine.start(context) }
                             } else {
                                 outputRouteMessage = "No Bluetooth audio device connected"
