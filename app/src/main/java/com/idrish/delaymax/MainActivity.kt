@@ -120,9 +120,11 @@ private fun DigitalDelayApp(engine: AudioEngine, onMicToggle: (Boolean) -> Unit)
     var voiceMenuOpen by remember { mutableStateOf(false) }
     var selectedInputDeviceId by remember { mutableStateOf<Int?>(null) }
     var selectedInputDeviceName by remember { mutableStateOf("AUTO DETECT") }
-    val availableInputDevices = remember(context) {
-        val manager = context.getSystemService(android.content.Context.AUDIO_SERVICE) as AudioManager
-        manager.getDevices(AudioManager.GET_DEVICES_INPUTS).toList()
+    val audioManager = remember(context) {
+        context.getSystemService(android.content.Context.AUDIO_SERVICE) as AudioManager
+    }
+    var availableInputDevices by remember(context) {
+        mutableStateOf(audioManager.getDevices(AudioManager.GET_DEVICES_INPUTS).toList())
     }
     var echoLevel by remember { mutableFloatStateOf(0.40f) }
     var delayMs by remember { mutableFloatStateOf(200f) }
@@ -419,7 +421,10 @@ private fun DigitalDelayApp(engine: AudioEngine, onMicToggle: (Boolean) -> Unit)
         if (selectedTab == "Live") {
             Box(Modifier.fillMaxWidth()) {
                 OutlinedButton(
-                    onClick = { inputMenuOpen = true },
+                    onClick = {
+                        availableInputDevices = audioManager.getDevices(AudioManager.GET_DEVICES_INPUTS).toList()
+                        inputMenuOpen = true
+                    },
                     modifier = Modifier.fillMaxWidth(),
                     colors = ButtonDefaults.outlinedButtonColors(contentColor = Accent)
                 ) { Text("MIC INPUT • $selectedInputDeviceName") }
