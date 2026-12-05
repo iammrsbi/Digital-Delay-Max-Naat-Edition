@@ -33,7 +33,7 @@ data class ProcessedAudio(
  * applies the app's native DSP, and writes standard 16-bit PCM WAV files.
  */
 object AudioFileProcessor {
-    private const val MAX_INPUT_BYTES = 64 * 1024 * 1024
+    private const val MAX_INPUT_BYTES = 32 * 1024 * 1024
     private const val TIMEOUT_US = 10_000L
 
     fun decodeAndProcess(
@@ -200,6 +200,9 @@ object AudioFileProcessor {
                             if (outputBuffer != null && info.size > 0) {
                                 outputBuffer.position(info.offset)
                                 outputBuffer.limit(info.offset + info.size)
+                                if (pcm.size().toLong() + info.size > MAX_INPUT_BYTES) {
+                                    throw IOException("Decoded audio is too large for safe in-memory preview. Please choose a shorter file.")
+                                }
                                 val chunk = ByteArray(info.size)
                                 outputBuffer.get(chunk)
                                 pcm.write(chunk)
