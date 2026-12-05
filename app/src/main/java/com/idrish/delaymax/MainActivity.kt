@@ -677,10 +677,22 @@ private fun DigitalDelayApp(engine: AudioEngine, onMicToggle: (Boolean) -> Unit)
                                     previewStatus = "Playing preview"
                                     fileMessage = previewStatus
                                     try {
+                                        val previewOutputDevice = audioManager.getDevices(AudioManager.GET_DEVICES_OUTPUTS).firstOrNull {
+                                            if (selectedOutputRoute == "BLUETOOTH") {
+                                                it.type == android.media.AudioDeviceInfo.TYPE_BLUETOOTH_A2DP ||
+                                                    (android.os.Build.VERSION.SDK_INT >= 31 && it.type == android.media.AudioDeviceInfo.TYPE_BLE_SPEAKER)
+                                            } else {
+                                                it.type == android.media.AudioDeviceInfo.TYPE_BUILTIN_SPEAKER
+                                            }
+                                        } ?: throw IllegalStateException(
+                                            if (selectedOutputRoute == "BLUETOOTH") "Connect a Bluetooth audio device first"
+                                            else "Phone speaker is not available"
+                                        )
                                         previewPlayer = PcmPreviewPlayer(
                                             audio.format.sampleRate,
                                             audio.format.channels,
                                             audio.samples,
+                                            preferredOutputDevice = previewOutputDevice,
                                             onProgress = { position ->
                                                 scope.launch { previewPositionMs = position }
                                             },
