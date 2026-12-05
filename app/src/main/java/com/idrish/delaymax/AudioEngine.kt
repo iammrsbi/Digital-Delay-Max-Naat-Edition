@@ -93,7 +93,7 @@ class AudioEngine {
     }
 
 
-    @Volatile var noiseSuppressorEnabled: Boolean = true
+    @Volatile var noiseSuppressorEnabled: Boolean = false
         set(value) {
             field = value
             try { noiseSuppressor?.enabled = value } catch (_: Exception) { }
@@ -191,9 +191,17 @@ class AudioEngine {
             .setChannelMask(AudioFormat.CHANNEL_OUT_STEREO).build()
 
         val input = try {
-            AudioRecord.Builder()
-                .setAudioSource(MediaRecorder.AudioSource.VOICE_COMMUNICATION)
-                .setAudioFormat(inputFormat).setBufferSizeInBytes(inputBytes).build()
+            // Prefer a clean/unprocessed mic path so Android voice-call processing does not
+            // pump or smear the intentional delay/reverb. Fall back for devices that reject it.
+            val preferredSource = if (android.os.Build.VERSION.SDK_INT >= 24)
+                MediaRecorder.AudioSource.UNPROCESSED else MediaRecorder.AudioSource.MIC
+            try {
+                AudioRecord.Builder().setAudioSource(preferredSource)
+                    .setAudioFormat(inputFormat).setBufferSizeInBytes(inputBytes).build()
+            } catch (_: Exception) {
+                AudioRecord.Builder().setAudioSource(MediaRecorder.AudioSource.MIC)
+                    .setAudioFormat(inputFormat).setBufferSizeInBytes(inputBytes).build()
+            }
         } catch (_: Exception) { return }
 
         val output = try {
@@ -224,9 +232,8 @@ class AudioEngine {
                     .firstOrNull { it.id == preferredId }
                 if (preferredDevice != null) input.setPreferredDevice(preferredDevice)
             }
-            if (AcousticEchoCanceler.isAvailable()) {
-                echoCanceler = AcousticEchoCanceler.create(input.audioSessionId)?.apply { enabled = true }
-            }
+            // Do not force hardware AEC: it can cancel the app's own delay/reverb return.
+            // Noise suppression remains user-toggleable and defaults OFF for a natural vocal tone.
             if (NoiseSuppressor.isAvailable()) {
                 noiseSuppressor = NoiseSuppressor.create(input.audioSessionId)?.apply { enabled = noiseSuppressorEnabled }
             }
