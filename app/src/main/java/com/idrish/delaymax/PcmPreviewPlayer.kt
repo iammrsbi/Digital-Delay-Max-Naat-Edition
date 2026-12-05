@@ -1,6 +1,7 @@
 package com.idrish.delaymax
 
 import android.media.AudioAttributes
+import android.media.AudioDeviceInfo
 import android.media.AudioFormat
 import android.media.AudioTrack
 import android.os.Process
@@ -17,6 +18,7 @@ class PcmPreviewPlayer(
     sampleRate: Int,
     private val channels: Int,
     private val samples: FloatArray,
+    private val preferredOutputDevice: AudioDeviceInfo? = null,
     private val onProgress: (Long) -> Unit = {},
     private val onComplete: () -> Unit = {},
     private val onError: (String) -> Unit = {}
@@ -52,6 +54,10 @@ class PcmPreviewPlayer(
         check(output.state == AudioTrack.STATE_INITIALIZED) {
             output.release()
             "Audio preview output could not be initialized"
+        }
+        if (preferredOutputDevice != null && !output.setPreferredDevice(preferredOutputDevice)) {
+            output.release()
+            throw IllegalStateException("Android could not select the requested audio output device")
         }
         track = output
     }
