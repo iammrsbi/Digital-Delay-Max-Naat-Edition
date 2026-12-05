@@ -448,8 +448,7 @@ private fun DigitalDelayApp(engine: AudioEngine, onMicToggle: (Boolean) -> Unit)
                         onClick = {
                             val bluetoothAvailable = audioManager.getDevices(AudioManager.GET_DEVICES_OUTPUTS).any {
                                 it.type == android.media.AudioDeviceInfo.TYPE_BLUETOOTH_A2DP ||
-                                    it.type == android.media.AudioDeviceInfo.TYPE_BLUETOOTH_SCO ||
-                                    (android.os.Build.VERSION.SDK_INT >= 31 && it.type == android.media.AudioDeviceInfo.TYPE_BLE_HEADSET)
+                                    (android.os.Build.VERSION.SDK_INT >= 31 && it.type == android.media.AudioDeviceInfo.TYPE_BLE_SPEAKER)
                             }
                             if (bluetoothAvailable) {
                                 selectedOutputRoute = "BLUETOOTH"
