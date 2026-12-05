@@ -37,16 +37,16 @@ class AudioEngine {
         delayProcessor.mode = DelayProcessor.Mode.DUAL
         delayProcessor.leftDelayTimeMs = 320f
         delayProcessor.rightDelayTimeMs = 450f
-        delayProcessor.feedback = 0.35f
-        delayProcessor.mix = 0.40f
+        delayProcessor.feedback = 0.18f
+        delayProcessor.mix = 0.22f
         pingPongProcessor.mode = DelayProcessor.Mode.PING_PONG
         pingPongProcessor.delayTimeMs = 380f
-        pingPongProcessor.feedback = 0.30f
-        pingPongProcessor.mix = 0.40f
+        pingPongProcessor.feedback = 0.15f
+        pingPongProcessor.mix = 0.20f
         reverbProcessor.roomSize = 0.75f
         rightReverbProcessor.roomSize = 0.75f
-        reverbProcessor.mix = 0.30f
-        rightReverbProcessor.mix = 0.30f
+        reverbProcessor.mix = 0.16f
+        rightReverbProcessor.mix = 0.16f
         reverbProcessor.decaySeconds = 2.8f
         rightReverbProcessor.decaySeconds = 2.8f
     }
@@ -63,7 +63,7 @@ class AudioEngine {
 
     @Volatile var outputRoute: String = "SPEAKER"
 
-    @Volatile var outputGain: Float = 2.0f
+    @Volatile var outputGain: Float = 1.0f
         set(value) { field = value.coerceIn(0.5f, 3.0f) }
 
     @Volatile var outputPeak: Float = 0f
@@ -93,7 +93,7 @@ class AudioEngine {
     }
 
 
-    @Volatile var noiseSuppressorEnabled: Boolean = false
+    @Volatile var noiseSuppressorEnabled: Boolean = true
         set(value) {
             field = value
             try { noiseSuppressor?.enabled = value } catch (_: Exception) { }
@@ -191,12 +191,10 @@ class AudioEngine {
             .setChannelMask(AudioFormat.CHANNEL_OUT_STEREO).build()
 
         val input = try {
-            // Prefer a clean/unprocessed mic path so Android voice-call processing does not
-            // pump or smear the intentional delay/reverb. Fall back for devices that reject it.
-            val preferredSource = if (android.os.Build.VERSION.SDK_INT >= 24)
-                MediaRecorder.AudioSource.UNPROCESSED else MediaRecorder.AudioSource.MIC
+            // Use Android's communication capture path so supported devices can apply
+            // acoustic echo cancellation and voice-oriented capture processing.
             try {
-                AudioRecord.Builder().setAudioSource(preferredSource)
+                AudioRecord.Builder().setAudioSource(MediaRecorder.AudioSource.VOICE_COMMUNICATION)
                     .setAudioFormat(inputFormat).setBufferSizeInBytes(inputBytes).build()
             } catch (_: Exception) {
                 AudioRecord.Builder().setAudioSource(MediaRecorder.AudioSource.MIC)
@@ -245,8 +243,11 @@ class AudioEngine {
                 outputDevices.firstOrNull { it.type == AudioDeviceInfo.TYPE_BUILTIN_SPEAKER }
             }
             requestedOutput?.let { output.setPreferredDevice(it) }
-            // Do not force hardware AEC: it can cancel the app's own delay/reverb return.
-            // Noise suppression remains user-toggleable and defaults OFF for a natural vocal tone.
+            // Protect the built-in mic from speaker-to-mic acoustic feedback where supported.
+            // AEC may reduce some room-return from the speaker; Bluetooth output avoids this path.
+            if (outputRoute == "SPEAKER" && AcousticEchoCanceler.isAvailable()) {
+                echoCanceler = AcousticEchoCanceler.create(input.audioSessionId)?.apply { enabled = true }
+            }
             if (NoiseSuppressor.isAvailable()) {
                 noiseSuppressor = NoiseSuppressor.create(input.audioSessionId)?.apply { enabled = noiseSuppressorEnabled }
             }
