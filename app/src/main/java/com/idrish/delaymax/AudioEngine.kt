@@ -63,7 +63,7 @@ class AudioEngine {
 
     @Volatile var outputRoute: String = "SPEAKER"
 
-    @Volatile var outputGain: Float = 1.0f
+    @Volatile var outputGain: Float = 1.8f
         set(value) { field = value.coerceIn(0.5f, 3.0f) }
 
     @Volatile var outputPeak: Float = 0f
