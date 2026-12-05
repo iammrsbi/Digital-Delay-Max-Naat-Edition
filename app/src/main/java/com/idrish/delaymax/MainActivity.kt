@@ -52,6 +52,7 @@ private val Muted = Color(0xFF9AB8CE)
 private val Titanium = Color(0xFF10213D)
 private val NeonBlue = Color(0xFF25E8FF)
 private val IslamicGold = Color(0xFFF4C76B)
+private val DelayModeMinRanges = linkedMapOf("S" to 12.5f, "M" to 50f, "L" to 200f)
 private val DelayModeRanges = linkedMapOf("S" to 50f, "M" to 200f, "L" to 800f)
 
 class MainActivity : ComponentActivity() {
@@ -131,6 +132,7 @@ private fun DigitalDelayApp(engine: AudioEngine, onMicToggle: (Boolean) -> Unit)
     var holdActive by remember { mutableStateOf(false) }
     var holdRecording by remember { mutableStateOf(false) }
     var holdReady by remember { mutableStateOf(false) }
+    val delayMinMs = DelayModeMinRanges[selectedDelayMode] ?: 200f
     val delayMaxMs = DelayModeRanges[selectedDelayMode] ?: 800f
     var feedback by remember { mutableFloatStateOf(0.30f) }
     var reverbMix by remember { mutableFloatStateOf(0.30f) }
@@ -196,10 +198,10 @@ private fun DigitalDelayApp(engine: AudioEngine, onMicToggle: (Boolean) -> Unit)
         onDispose { previewPlayer?.stop() }
     }
 
-    LaunchedEffect(selectedDelayMode, delayMs, feedback, echoLevel, reverbMix, reverbSize, reverbDecaySeconds, leftDelayMs, rightDelayMs, dualFeedback, dualMix, compressorOn, compressorAmount, noiseReduction, noiseGateOn, outputGain, eq60, eq230, eq910, eq3600, eq14000) {
+    LaunchedEffect(selectedDelayMode, delayMs, feedback, echoLevel, reverbMix, reverbSize, reverbDecaySeconds, leftDelayMs, rightDelayMs, dualFeedback, dualMix, compressorOn, compressorAmount, noiseReduction, noiseGateOn, outputGain, eq60, eq230, eq910, eq3600, eq14000, holdRecording, holdActive) {
         engine.setDualDelay(leftDelayMs, rightDelayMs, dualFeedback, dualMix)
-        engine.setPingPong(delayMs, feedback, echoLevel)
-        engine.setPedalMode(selectedDelayMode)
+        if (!holdRecording && !holdActive) engine.setPingPong(delayMs, feedback, echoLevel)
+        // S/M/L are time ranges, not DSP modes. Do not switch out of HOLD while a loop is being captured/repeated.
         engine.setHallReverb(reverbSize, reverbMix, reverbDecaySeconds)
         engine.setCompressor(compressorOn, compressorAmount)
         engine.setNoiseReduction(if (noiseGateOn) noiseReduction else 0f)
@@ -456,12 +458,12 @@ private fun DigitalDelayApp(engine: AudioEngine, onMicToggle: (Boolean) -> Unit)
                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                                 rowModes.forEach { mode ->
                                     val selected = selectedDelayMode == mode
-                                    Button(onClick = { selectedDelayMode = mode; delayMs = delayMs.coerceIn(1f, DelayModeRanges.getValue(mode)); holdActive = false; holdRecording = false; holdReady = false; engine.stopHoldRecording() }, modifier = Modifier.weight(1f), contentPadding = PaddingValues(horizontal = 3.dp, vertical = 10.dp), colors = ButtonDefaults.buttonColors(containerColor = if (selected) NeonBlue else PanelRaised, contentColor = if (selected) Color.Black else Color.White)) { Text(when (mode) { "S" -> "S • SHORT"; "M" -> "M • MEDIUM ★"; "L" -> "L • LONG"; else -> mode }, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold) }
+                                    Button(onClick = { selectedDelayMode = mode; delayMs = delayMs.coerceIn(DelayModeMinRanges.getValue(mode), DelayModeRanges.getValue(mode)); holdActive = false; holdRecording = false; holdReady = false; engine.stopHoldRecording() }, modifier = Modifier.weight(1f), contentPadding = PaddingValues(horizontal = 3.dp, vertical = 10.dp), colors = ButtonDefaults.buttonColors(containerColor = if (selected) NeonBlue else PanelRaised, contentColor = if (selected) Color.Black else Color.White)) { Text(when (mode) { "S" -> "S • SHORT"; "M" -> "M • MEDIUM ★"; "L" -> "L • LONG"; else -> mode }, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold) }
                                 }
                             }
                         }
                     }
-                    DigitalRangeControl("D.TIME", "${delayMs.toInt()} ms", delayMs, 1f..delayMaxMs, maxOf(1f, delayMaxMs / 100f), Modifier.fillMaxWidth()) { delayMs = it }
+                    DigitalRangeControl("D.TIME", "${delayMs.toInt()} ms", delayMs, delayMinMs..delayMaxMs, maxOf(1f, delayMaxMs / 100f), Modifier.fillMaxWidth()) { delayMs = it }
                     if (selectedDelayMode != "HOLD") {
                         CollapsiblePanel("SHORT LOOP • RECORD / HOLD / REPEAT / STOP") {
                             Text(
@@ -702,7 +704,7 @@ private fun DigitalDelayApp(engine: AudioEngine, onMicToggle: (Boolean) -> Unit)
                 }
                 CollapsiblePanel("ECHO CONTROLS • FILE MODE") {
                     Text("These are linked to Live Pedal settings. Changes here also update Page 1.", color = Muted, style = MaterialTheme.typography.bodySmall)
-                    SliderControl("D.TIME", "${delayMs.toInt()} ms", delayMs, 1f..delayMaxMs) { delayMs = it }
+                    SliderControl("D.TIME", "${delayMs.toInt()} ms", delayMs, delayMinMs..delayMaxMs) { delayMs = it }
                     SliderControl("FEEDBACK", percent(feedback), feedback, 0f..0.9f) { feedback = it }
                     SliderControl("E.LEVEL", percent(echoLevel), echoLevel, 0f..1f) { echoLevel = it }
                 }
