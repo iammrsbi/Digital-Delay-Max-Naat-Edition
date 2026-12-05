@@ -119,6 +119,7 @@ private fun DigitalDelayApp(engine: AudioEngine, onMicToggle: (Boolean) -> Unit)
     var outputMenuOpen by remember { mutableStateOf(false) }
     var voiceMenuOpen by remember { mutableStateOf(false) }
     var selectedOutputRoute by remember { mutableStateOf("SPEAKER") }
+    var outputRouteMessage by remember { mutableStateOf("Phone speaker selected") }
     val audioManager = remember(context) {
         context.getSystemService(android.content.Context.AUDIO_SERVICE) as AudioManager
     }
@@ -257,8 +258,12 @@ private fun DigitalDelayApp(engine: AudioEngine, onMicToggle: (Boolean) -> Unit)
 
     fun applyVocalPreset(preset: VocalPreset) {
         selectedPreset = preset.name
-        selectedDelayMode = if (preset.delayMs > 200f) "L" else "M"
-        delayMs = preset.delayMs
+        selectedDelayMode = when {
+            preset.delayMs <= 50f -> "S"
+            preset.delayMs <= 200f -> "M"
+            else -> "L"
+        }
+        delayMs = preset.delayMs.coerceIn(DelayModeMinRanges[selectedDelayMode]!!, DelayModeRanges[selectedDelayMode]!!)
         feedback = preset.feedback
         echoLevel = preset.echoLevel
         reverbMix = preset.reverbMix
@@ -275,7 +280,12 @@ private fun DigitalDelayApp(engine: AudioEngine, onMicToggle: (Boolean) -> Unit)
 
     fun applySoundStyle(style: SoundStylePreset) {
         selectedPreset = style.name
-        delayMs = style.delayMs
+        selectedDelayMode = when {
+            style.delayMs <= 50f -> "S"
+            style.delayMs <= 200f -> "M"
+            else -> "L"
+        }
+        delayMs = style.delayMs.coerceIn(DelayModeMinRanges[selectedDelayMode]!!, DelayModeRanges[selectedDelayMode]!!)
         feedback = style.feedback
         echoLevel = style.echoLevel
         reverbMix = style.reverbMix
@@ -321,7 +331,8 @@ private fun DigitalDelayApp(engine: AudioEngine, onMicToggle: (Boolean) -> Unit)
             }
         }
 
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            NavigationChip("LIVE", selectedTab == "Live", Modifier.weight(1f)) { selectedTab = "Live" }
             NavigationChip("FX", selectedTab == "FX", Modifier.weight(1f)) { selectedTab = "FX" }
             NavigationChip("PRESETS", selectedTab == "Presets", Modifier.weight(1f)) { selectedTab = "Presets" }
         }
@@ -427,6 +438,7 @@ private fun DigitalDelayApp(engine: AudioEngine, onMicToggle: (Boolean) -> Unit)
                         onClick = {
                             selectedOutputRoute = "SPEAKER"
                             engine.outputRoute = "SPEAKER"
+                            outputRouteMessage = "Phone speaker selected"
                             outputMenuOpen = false
                             if (micOn) { engine.stop(); engine.start(context) }
                         }
@@ -434,13 +446,24 @@ private fun DigitalDelayApp(engine: AudioEngine, onMicToggle: (Boolean) -> Unit)
                     DropdownMenuItem(
                         text = { Text("BLUETOOTH") },
                         onClick = {
-                            selectedOutputRoute = "BLUETOOTH"
-                            engine.outputRoute = "BLUETOOTH"
+                            val bluetoothAvailable = audioManager.getDevices(AudioManager.GET_DEVICES_OUTPUTS).any {
+                                it.type == android.media.AudioDeviceInfo.TYPE_BLUETOOTH_A2DP ||
+                                    it.type == android.media.AudioDeviceInfo.TYPE_BLUETOOTH_SCO ||
+                                    (android.os.Build.VERSION.SDK_INT >= 31 && it.type == android.media.AudioDeviceInfo.TYPE_BLE_HEADSET)
+                            }
+                            if (bluetoothAvailable) {
+                                selectedOutputRoute = "BLUETOOTH"
+                                engine.outputRoute = "BLUETOOTH"
+                                outputRouteMessage = "Bluetooth output selected • Phone mic remains active"
+                                if (micOn) { engine.stop(); engine.start(context) }
+                            } else {
+                                outputRouteMessage = "No Bluetooth audio device connected"
+                            }
                             outputMenuOpen = false
-                            if (micOn) { engine.stop(); engine.start(context) }
                         }
                     )
                 }
+                Text(outputRouteMessage, color = if (outputRouteMessage.startsWith("No Bluetooth")) IslamicGold else Muted, style = MaterialTheme.typography.labelSmall)
             }
         }
 
