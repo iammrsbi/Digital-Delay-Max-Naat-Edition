@@ -644,7 +644,11 @@ private fun DigitalDelayApp(engine: AudioEngine, onMicToggle: (Boolean) -> Unit)
                     Button(
                         onClick = {
                             val uri = selectedAudioUri
-                            if (uri != null && !fileBusy) scope.launch {
+                            if (uri == null) {
+                                bhulKaaCodeMessage = "FILE PREVIEW NOT STARTED\\nReason: No audio file is selected. Tap PICK AUDIO FILE first, choose an MP3/WAV/M4A/AAC/OGG file, then tap APPLY FULL EFFECT CHAIN."
+                            } else if (!fileBusy) {
+                                bhulKaaCodeMessage = "APPLY FULL EFFECT CHAIN PRESSED\\nFile: ${uri.lastPathSegment ?: "Selected audio"}\\nStatus: Processing started. Keep this screen open; the result or exact error will appear here."
+                                scope.launch {
                                 fileBusy = true
                                 previewStatus = "Processing audio…"
                                 fileMessage = "Processing audio…"
@@ -667,15 +671,18 @@ private fun DigitalDelayApp(engine: AudioEngine, onMicToggle: (Boolean) -> Unit)
                                     processedAudio = result
                                     previewStatus = "Ready to play • ${formatAudioTime(result.durationSeconds * 1000.0)}"
                                     fileMessage = previewStatus
+                                    bhulKaaCodeMessage = "FILE EFFECT PROCESSING SUCCESS ✓\\nDuration: ${formatAudioTime(result.durationSeconds * 1000.0)}\\nDecoded peak: ${(result.decodedStats.peak * 100f).toInt()}%\\nProcessed peak: ${(result.processedStats.peak * 100f).toInt()}%\\nProcessed RMS: ${"%.4f".format(result.processedStats.rms)}\\nNext: Tap PLAY PREVIEW and check the selected output."
                                 } catch (error: Exception) {
                                     processedAudio = null
                                     previewStatus = "Processing failed • ${error.message ?: "Unsupported audio"}"
                                     fileMessage = previewStatus
-                                    bhulKaaCodeMessage = "FILE EFFECT PROCESSING FAILED\\n${error.javaClass.simpleName}: ${error.message ?: "No error message"}\\n\\nCheck: selected file access, Android decoder support, file size, and audio processing."
+                                    val root = generateSequence(error as Throwable?) { it.cause }.last()
+                                    bhulKaaCodeMessage = "FILE EFFECT PROCESSING FAILED ✕\\nType: ${error.javaClass.name}\\nMessage: ${error.message ?: "No error message"}\\nRoot cause: ${root.javaClass.name}: ${root.message ?: "No details"}\\n\\nPossible checks: file permission, Android codec support, unsupported PCM format, or preview memory limit."
                                 } finally { fileBusy = false }
+                                }
                             }
                         },
-                        enabled = selectedAudioUri != null && !fileBusy,
+                        enabled = !fileBusy,
                         modifier = Modifier.fillMaxWidth(),
                         colors = ButtonDefaults.buttonColors(containerColor = Accent, contentColor = Color.Black)
                     ) { Text(if (fileBusy) "PROCESSING…" else "APPLY FULL EFFECT CHAIN", fontWeight = FontWeight.Bold) }
@@ -729,6 +736,7 @@ private fun DigitalDelayApp(engine: AudioEngine, onMicToggle: (Boolean) -> Unit)
                                     } catch (error: Exception) {
                                         previewStatus = "Preview could not start • ${error.message ?: error.javaClass.simpleName}"
                                         fileMessage = previewStatus
+                                        bhulKaaCodeMessage = "PLAY PREVIEW FAILED ✕\\n${error.javaClass.name}: ${error.message ?: "No details"}\\nSelected output: $selectedOutputRoute\\nCheck Bluetooth connection or phone speaker availability."
                                     }
                                 }
                             },
