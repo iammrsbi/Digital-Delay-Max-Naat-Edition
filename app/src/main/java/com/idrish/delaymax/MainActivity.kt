@@ -167,6 +167,8 @@ private fun DigitalDelayApp(engine: AudioEngine, onMicToggle: (Boolean) -> Unit)
     var previewPaused by remember { mutableStateOf(false) }
     var previewPositionMs by remember { mutableLongStateOf(0L) }
     var previewStatus by remember { mutableStateOf("Select a file, then apply effects") }
+    // TEMP DEBUG: bhul kaa code — remove after final device validation.
+    var bhulKaaCodeMessage by remember { mutableStateOf<String?>(null) }
 
     val openAudioLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) {
@@ -198,6 +200,15 @@ private fun DigitalDelayApp(engine: AudioEngine, onMicToggle: (Boolean) -> Unit)
                 fileMessage = "Export failed: ${error.message ?: "unknown error"}"
             } finally { fileBusy = false }
         }
+    }
+
+    bhulKaaCodeMessage?.let { diagnostic ->
+        AlertDialog(
+            onDismissRequest = { bhulKaaCodeMessage = null },
+            title = { Text("bhul kaa code • Diagnostic") },
+            text = { Text(diagnostic) },
+            confirmButton = { TextButton(onClick = { bhulKaaCodeMessage = null }) { Text("OK") } }
+        )
     }
 
     DisposableEffect(previewPlayer) {
@@ -635,6 +646,7 @@ private fun DigitalDelayApp(engine: AudioEngine, onMicToggle: (Boolean) -> Unit)
                             val uri = selectedAudioUri
                             if (uri != null && !fileBusy) scope.launch {
                                 fileBusy = true
+                                previewStatus = "Processing audio…"
                                 fileMessage = "Processing audio…"
                                 previewPlayer?.stop()
                                 previewPlayer = null
@@ -659,6 +671,7 @@ private fun DigitalDelayApp(engine: AudioEngine, onMicToggle: (Boolean) -> Unit)
                                     processedAudio = null
                                     previewStatus = "Processing failed • ${error.message ?: "Unsupported audio"}"
                                     fileMessage = previewStatus
+                                    bhulKaaCodeMessage = "FILE EFFECT PROCESSING FAILED\\n${error.javaClass.simpleName}: ${error.message ?: "No error message"}\\n\\nCheck: selected file access, Android decoder support, file size, and audio processing."
                                 } finally { fileBusy = false }
                             }
                         },
