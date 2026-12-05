@@ -146,7 +146,7 @@ private fun DigitalDelayApp(engine: AudioEngine, onMicToggle: (Boolean) -> Unit)
     var compressorOn by remember { mutableStateOf(false) }
     var compressorAmount by remember { mutableFloatStateOf(0.5f) }
     var noiseReduction by remember { mutableFloatStateOf(0.25f) }
-    var noiseGateOn by remember { mutableStateOf(true) }
+    var noiseGateOn by remember { mutableStateOf(false) }
     var outputGain by remember { mutableFloatStateOf(engine.outputGain) }
     var outputPeak by remember { mutableFloatStateOf(0f) }
     var tapBpm by remember { mutableIntStateOf(0) }
@@ -170,6 +170,13 @@ private fun DigitalDelayApp(engine: AudioEngine, onMicToggle: (Boolean) -> Unit)
     var previewStatus by remember { mutableStateOf("Select a file, then apply effects") }
 
     val openAudioLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) {
+            try {
+                context.contentResolver.takePersistableUriPermission(
+                    uri, android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION
+                )
+            } catch (_: Exception) { /* Some document providers do not offer persistable grants. */ }
+        }
         previewPlayer?.stop()
         previewPlayer = null
         previewPaused = false
