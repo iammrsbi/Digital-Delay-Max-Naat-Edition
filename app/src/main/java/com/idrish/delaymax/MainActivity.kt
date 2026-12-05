@@ -209,7 +209,7 @@ private fun DigitalDelayApp(engine: AudioEngine, onMicToggle: (Boolean) -> Unit)
 
     LaunchedEffect(selectedDelayMode, delayMs, feedback, echoLevel, reverbMix, reverbSize, reverbDecaySeconds, leftDelayMs, rightDelayMs, dualFeedback, dualMix, compressorOn, compressorAmount, noiseReduction, noiseGateOn, outputGain, eq60, eq230, eq910, eq3600, eq14000, holdRecording, holdActive) {
         engine.setDualDelay(leftDelayMs, rightDelayMs, dualFeedback, dualMix)
-        if (!holdRecording && !holdActive) engine.setPingPong(delayMs, feedback, echoLevel)
+        if (selectedDelayMode != "HOLD" && !holdRecording && !holdActive) engine.setPingPong(delayMs, feedback, echoLevel)
         // S/M/L are time ranges, not DSP modes. Do not switch out of HOLD while a loop is being captured/repeated.
         engine.setHallReverb(reverbSize, reverbMix, reverbDecaySeconds)
         engine.setCompressor(compressorOn, compressorAmount)
@@ -468,17 +468,19 @@ private fun DigitalDelayApp(engine: AudioEngine, onMicToggle: (Boolean) -> Unit)
                 SectionPanel("DD-6 MODE SELECTOR • D.TIME RANGE") {
                     Text("Selected: $selectedDelayMode  •  D.TIME ${delayMinMs}–${delayMaxMs.toInt()} ms", color = NeonBlue, fontWeight = FontWeight.Bold)
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        listOf(listOf("S", "M", "L")).forEach { rowModes ->
+                        listOf(listOf("S", "M", "L", "HOLD")).forEach { rowModes ->
                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                                 rowModes.forEach { mode ->
                                     val selected = selectedDelayMode == mode
-                                    Button(onClick = { selectedDelayMode = mode; delayMs = delayMs.coerceIn(DelayModeMinRanges.getValue(mode), DelayModeRanges.getValue(mode)); holdActive = false; holdRecording = false; holdReady = false; engine.stopHoldRecording() }, modifier = Modifier.weight(1f), contentPadding = PaddingValues(horizontal = 3.dp, vertical = 10.dp), colors = ButtonDefaults.buttonColors(containerColor = if (selected) NeonBlue else PanelRaised, contentColor = if (selected) Color.Black else Color.White)) { Text(when (mode) { "S" -> "S • SHORT"; "M" -> "M • MEDIUM ★"; "L" -> "L • LONG"; else -> mode }, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold) }
+                                    Button(onClick = { selectedDelayMode = mode; if (mode != "HOLD") { delayMs = delayMs.coerceIn(DelayModeMinRanges.getValue(mode), DelayModeRanges.getValue(mode)); holdActive = false; holdRecording = false; holdReady = false; engine.stopHoldRecording() } }, modifier = Modifier.weight(1f), contentPadding = PaddingValues(horizontal = 3.dp, vertical = 10.dp), colors = ButtonDefaults.buttonColors(containerColor = if (selected) NeonBlue else PanelRaised, contentColor = if (selected) Color.Black else Color.White)) { Text(when (mode) { "S" -> "S • SHORT"; "M" -> "M • MEDIUM ★"; "L" -> "L • LONG"; "HOLD" -> "HOLD • LOOP"; else -> mode }, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold) }
                                 }
                             }
                         }
                     }
-                    DigitalRangeControl("D.TIME", "${delayMs.toInt()} ms", delayMs, delayMinMs..delayMaxMs, maxOf(1f, delayMaxMs / 100f), Modifier.fillMaxWidth()) { delayMs = it }
                     if (selectedDelayMode != "HOLD") {
+                        DigitalRangeControl("D.TIME", "${delayMs.toInt()} ms", delayMs, delayMinMs..delayMaxMs, maxOf(0.5f, delayMaxMs / 100f), Modifier.fillMaxWidth()) { delayMs = it }
+                    }
+                    if (selectedDelayMode == "HOLD") {
                         CollapsiblePanel("SHORT LOOP • RECORD / HOLD / REPEAT / STOP") {
                             Text(
                                 when {
