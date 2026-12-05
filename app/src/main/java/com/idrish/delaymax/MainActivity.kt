@@ -116,15 +116,11 @@ class MainActivity : ComponentActivity() {
 private fun DigitalDelayApp(engine: AudioEngine, onMicToggle: (Boolean) -> Unit) {
     val context = LocalContext.current
     var micOn by remember { mutableStateOf(false) }
-    var inputMenuOpen by remember { mutableStateOf(false) }
+    var outputMenuOpen by remember { mutableStateOf(false) }
     var voiceMenuOpen by remember { mutableStateOf(false) }
-    var selectedInputDeviceId by remember { mutableStateOf<Int?>(null) }
-    var selectedInputDeviceName by remember { mutableStateOf("AUTO DETECT") }
+    var selectedOutputRoute by remember { mutableStateOf("SPEAKER") }
     val audioManager = remember(context) {
         context.getSystemService(android.content.Context.AUDIO_SERVICE) as AudioManager
-    }
-    var availableInputDevices by remember(context) {
-        mutableStateOf(audioManager.getDevices(AudioManager.GET_DEVICES_INPUTS).toList())
     }
     var echoLevel by remember { mutableFloatStateOf(0.40f) }
     var delayMs by remember { mutableFloatStateOf(200f) }
@@ -421,37 +417,29 @@ private fun DigitalDelayApp(engine: AudioEngine, onMicToggle: (Boolean) -> Unit)
         if (selectedTab == "Live") {
             Box(Modifier.fillMaxWidth()) {
                 OutlinedButton(
-                    onClick = {
-                        availableInputDevices = audioManager.getDevices(AudioManager.GET_DEVICES_INPUTS).toList()
-                        inputMenuOpen = true
-                    },
+                    onClick = { outputMenuOpen = true },
                     modifier = Modifier.fillMaxWidth(),
                     colors = ButtonDefaults.outlinedButtonColors(contentColor = Accent)
-                ) { Text("MIC INPUT • $selectedInputDeviceName") }
-                DropdownMenu(expanded = inputMenuOpen, onDismissRequest = { inputMenuOpen = false }) {
+                ) { Text("OUTPUT • " + if (selectedOutputRoute == "BLUETOOTH") "BLUETOOTH" else "PHONE SPEAKER") }
+                DropdownMenu(expanded = outputMenuOpen, onDismissRequest = { outputMenuOpen = false }) {
                     DropdownMenuItem(
-                        text = { Text("AUTO DETECTION") },
+                        text = { Text("PHONE SPEAKER") },
                         onClick = {
-                            selectedInputDeviceId = null
-                            selectedInputDeviceName = "AUTO DETECT"
-                            engine.preferredInputDeviceId = null
-                            inputMenuOpen = false
+                            selectedOutputRoute = "SPEAKER"
+                            engine.outputRoute = "SPEAKER"
+                            outputMenuOpen = false
                             if (micOn) { engine.stop(); engine.start(context) }
                         }
                     )
-                    availableInputDevices.forEach { device ->
-                        val deviceName = device.productName.toString().ifBlank { "Input device ${device.id}" }
-                        DropdownMenuItem(
-                            text = { Text(deviceName) },
-                            onClick = {
-                                selectedInputDeviceId = device.id
-                                selectedInputDeviceName = deviceName
-                                engine.preferredInputDeviceId = device.id
-                                inputMenuOpen = false
-                                if (micOn) { engine.stop(); engine.start(context) }
-                            }
-                        )
-                    }
+                    DropdownMenuItem(
+                        text = { Text("BLUETOOTH") },
+                        onClick = {
+                            selectedOutputRoute = "BLUETOOTH"
+                            engine.outputRoute = "BLUETOOTH"
+                            outputMenuOpen = false
+                            if (micOn) { engine.stop(); engine.start(context) }
+                        }
+                    )
                 }
             }
         }
