@@ -123,7 +123,7 @@ private fun DigitalDelayApp(engine: AudioEngine, onMicToggle: (Boolean) -> Unit)
     val audioManager = remember(context) {
         context.getSystemService(android.content.Context.AUDIO_SERVICE) as AudioManager
     }
-    var echoLevel by remember { mutableFloatStateOf(0.40f) }
+    var echoLevel by remember { mutableFloatStateOf(0.22f) }
     var delayMs by remember { mutableFloatStateOf(200f) }
     var selectedDelayMode by remember { mutableStateOf("M") }
     var screenLocked by remember { mutableStateOf(false) }
@@ -133,8 +133,8 @@ private fun DigitalDelayApp(engine: AudioEngine, onMicToggle: (Boolean) -> Unit)
     var holdReady by remember { mutableStateOf(false) }
     val delayMinMs = DelayModeMinRanges[selectedDelayMode] ?: 200f
     val delayMaxMs = DelayModeRanges[selectedDelayMode] ?: 800f
-    var feedback by remember { mutableFloatStateOf(0.30f) }
-    var reverbMix by remember { mutableFloatStateOf(0.30f) }
+    var feedback by remember { mutableFloatStateOf(0.15f) }
+    var reverbMix by remember { mutableFloatStateOf(0.16f) }
     var reverbTypeLabel by remember { mutableStateOf("HALL") }
     var reverbSize by remember { mutableFloatStateOf(0.75f) }
     var reverbDecaySeconds by remember { mutableFloatStateOf(2.8f) }
@@ -645,9 +645,9 @@ private fun DigitalDelayApp(engine: AudioEngine, onMicToggle: (Boolean) -> Unit)
                         onClick = {
                             val uri = selectedAudioUri
                             if (uri == null) {
-                                bhulKaaCodeMessage = "FILE PREVIEW NOT STARTED\\nReason: No audio file is selected. Tap PICK AUDIO FILE first, choose an MP3/WAV/M4A/AAC/OGG file, then tap APPLY FULL EFFECT CHAIN."
+                                bhulKaaCodeMessage = "FILE PREVIEW NOT STARTED\nReason: No audio file is selected. Tap PICK AUDIO FILE first, choose an MP3/WAV/M4A/AAC/OGG file, then tap APPLY FULL EFFECT CHAIN."
                             } else if (!fileBusy) {
-                                bhulKaaCodeMessage = "APPLY FULL EFFECT CHAIN PRESSED\\nFile: ${uri.lastPathSegment ?: "Selected audio"}\\nStatus: Processing started. Keep this screen open; the result or exact error will appear here."
+                                bhulKaaCodeMessage = "APPLY FULL EFFECT CHAIN PRESSED\nFile: ${uri.lastPathSegment ?: "Selected audio"}\nStatus: Processing started. Keep this screen open; the result or exact error will appear here."
                                 scope.launch {
                                 fileBusy = true
                                 previewStatus = "Processing audio…"
@@ -671,13 +671,13 @@ private fun DigitalDelayApp(engine: AudioEngine, onMicToggle: (Boolean) -> Unit)
                                     processedAudio = result
                                     previewStatus = "Ready to play • ${formatAudioTime(result.durationSeconds * 1000.0)}"
                                     fileMessage = previewStatus
-                                    bhulKaaCodeMessage = "FILE EFFECT PROCESSING SUCCESS ✓\\nDuration: ${formatAudioTime(result.durationSeconds * 1000.0)}\\nDecoded peak: ${(result.decodedStats.peak * 100f).toInt()}%\\nProcessed peak: ${(result.processedStats.peak * 100f).toInt()}%\\nProcessed RMS: ${"%.4f".format(result.processedStats.rms)}\\nNext: Tap PLAY PREVIEW and check the selected output."
+                                    bhulKaaCodeMessage = "FILE EFFECT PROCESSING SUCCESS ✓\nDuration: ${formatAudioTime(result.durationSeconds * 1000.0)}\nDecoded peak: ${(result.decodedStats.peak * 100f).toInt()}%\nProcessed peak: ${(result.processedStats.peak * 100f).toInt()}%\nProcessed RMS: ${"%.4f".format(result.processedStats.rms)}\nNext: Tap PLAY PREVIEW and check the selected output."
                                 } catch (error: Exception) {
                                     processedAudio = null
                                     previewStatus = "Processing failed • ${error.message ?: "Unsupported audio"}"
                                     fileMessage = previewStatus
                                     val root = generateSequence(error as Throwable?) { it.cause }.last()
-                                    bhulKaaCodeMessage = "FILE EFFECT PROCESSING FAILED ✕\\nType: ${error.javaClass.name}\\nMessage: ${error.message ?: "No error message"}\\nRoot cause: ${root.javaClass.name}: ${root.message ?: "No details"}\\n\\nPossible checks: file permission, Android codec support, unsupported PCM format, or preview memory limit."
+                                    bhulKaaCodeMessage = "FILE EFFECT PROCESSING FAILED ✕\nType: ${error.javaClass.name}\nMessage: ${error.message ?: "No error message"}\nRoot cause: ${root.javaClass.name}: ${root.message ?: "No details"}\n\nPossible checks: file permission, Android codec support, unsupported PCM format, or preview memory limit."
                                 } finally { fileBusy = false }
                                 }
                             }
@@ -736,7 +736,7 @@ private fun DigitalDelayApp(engine: AudioEngine, onMicToggle: (Boolean) -> Unit)
                                     } catch (error: Exception) {
                                         previewStatus = "Preview could not start • ${error.message ?: error.javaClass.simpleName}"
                                         fileMessage = previewStatus
-                                        bhulKaaCodeMessage = "PLAY PREVIEW FAILED ✕\\n${error.javaClass.name}: ${error.message ?: "No details"}\\nSelected output: $selectedOutputRoute\\nCheck Bluetooth connection or phone speaker availability."
+                                        bhulKaaCodeMessage = "PLAY PREVIEW FAILED ✕\n${error.javaClass.name}: ${error.message ?: "No details"}\nSelected output: $selectedOutputRoute\nCheck Bluetooth connection or phone speaker availability."
                                     }
                                 }
                             },
