@@ -61,7 +61,7 @@ class AudioEngine {
     @Volatile var inputGain: Float = 1f
         set(value) { field = value.coerceIn(0.1f, 3f) }
 
-    @Volatile var preferredInputDeviceId: Int? = null
+    @Volatile var outputRoute: String = "SPEAKER"
 
     @Volatile var outputGain: Float = 2.0f
         set(value) { field = value.coerceIn(0.5f, 3.0f) }
@@ -226,12 +226,26 @@ class AudioEngine {
         recorder = input
         player = output
         try {
-            preferredInputDeviceId?.let { preferredId ->
-                val audioManager = context.getSystemService(Context.AUDIO_SERVICE) as AudioManager
-                val preferredDevice = audioManager.getDevices(AudioManager.GET_DEVICES_INPUTS)
-                    .firstOrNull { it.id == preferredId }
-                if (preferredDevice != null) input.setPreferredDevice(preferredDevice)
+            // Always prefer the phone's built-in microphone, even when a Bluetooth
+            // headset is connected for output.
+            val builtInMic = (context.getSystemService(Context.AUDIO_SERVICE) as AudioManager)
+                .getDevices(AudioManager.GET_DEVICES_INPUTS)
+                .firstOrNull { it.type == AudioDeviceInfo.TYPE_BUILTIN_MIC }
+            if (builtInMic != null) input.setPreferredDevice(builtInMic)
+
+            // Route only playback. Bluetooth is output-only; microphone stays on the phone.
+            val outputDevices = (context.getSystemService(Context.AUDIO_SERVICE) as AudioManager)
+                .getDevices(AudioManager.GET_DEVICES_OUTPUTS)
+            val requestedOutput = if (outputRoute == "BLUETOOTH") {
+                outputDevices.firstOrNull {
+                    it.type == AudioDeviceInfo.TYPE_BLUETOOTH_A2DP ||
+                    it.type == AudioDeviceInfo.TYPE_BLUETOOTH_SCO ||
+                    (android.os.Build.VERSION.SDK_INT >= 31 && it.type == AudioDeviceInfo.TYPE_BLE_HEADSET)
+                }
+            } else {
+                outputDevices.firstOrNull { it.type == AudioDeviceInfo.TYPE_BUILTIN_SPEAKER }
             }
+            requestedOutput?.let { output.setPreferredDevice(it) }
             // Do not force hardware AEC: it can cancel the app's own delay/reverb return.
             // Noise suppression remains user-toggleable and defaults OFF for a natural vocal tone.
             if (NoiseSuppressor.isAvailable()) {
