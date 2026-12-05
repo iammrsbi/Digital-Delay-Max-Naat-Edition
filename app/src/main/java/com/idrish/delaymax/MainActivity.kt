@@ -240,7 +240,7 @@ private fun DigitalDelayApp(engine: AudioEngine, onMicToggle: (Boolean) -> Unit)
             "Triplet" -> 2f / 3f
             else -> 1f
         }
-        delayMs = (beatMs * multiplier).coerceIn(1f, delayMaxMs)
+        delayMs = (beatMs * multiplier).coerceIn(delayMinMs, delayMaxMs)
     }
 
     fun registerTap() {
@@ -459,7 +459,7 @@ private fun DigitalDelayApp(engine: AudioEngine, onMicToggle: (Boolean) -> Unit)
                     Text("CONTROLS LOCKED • Emergency Pedal Bypass remains active. Press and hold SCREEN LOCK to unlock.", color = NeonBlue, style = MaterialTheme.typography.bodyMedium)
                 } else {
                 SectionPanel("DD-6 MODE SELECTOR • D.TIME RANGE") {
-                    Text("Selected: $selectedDelayMode  •  D.TIME 1–${delayMaxMs.toInt()} ms", color = NeonBlue, fontWeight = FontWeight.Bold)
+                    Text("Selected: $selectedDelayMode  •  D.TIME ${delayMinMs}–${delayMaxMs.toInt()} ms", color = NeonBlue, fontWeight = FontWeight.Bold)
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         listOf(listOf("S", "M", "L")).forEach { rowModes ->
                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -756,7 +756,7 @@ private fun DigitalDelayApp(engine: AudioEngine, onMicToggle: (Boolean) -> Unit)
                                     SliderControl("MIX", percent(dualMix), dualMix, 0f..1f) { dualMix = it }
                                 }
                 CollapsiblePanel("PING PONG • STEREO MOVEMENT") {
-                                    SliderControl("DELAY", "${delayMs.toInt()} ms", delayMs, 1f..delayMaxMs) { delayMs = it }
+                                    SliderControl("DELAY", "${delayMs.toInt()} ms", delayMs, delayMinMs..delayMaxMs) { delayMs = it }
                                     SliderControl("FEEDBACK", percent(feedback), feedback, 0f..0.9f) { feedback = it }
                                     Text("Echo alternates Left → Right → Left. Mix follows the ECHO control above.", color = Muted, style = MaterialTheme.typography.bodySmall)
                                 }
