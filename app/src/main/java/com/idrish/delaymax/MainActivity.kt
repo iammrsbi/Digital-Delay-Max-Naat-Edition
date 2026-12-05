@@ -301,12 +301,14 @@ private fun DigitalDelayApp(engine: AudioEngine, onMicToggle: (Boolean) -> Unit)
         Surface(
             modifier = Modifier.fillMaxWidth().heightIn(max = 66.dp),
             shape = RoundedCornerShape(16.dp),
-            color = Titanium,
-            shadowElevation = 14.dp,
+            color = Color(0xFF0B2948),
+            shadowElevation = 22.dp,
             border = androidx.compose.foundation.BorderStroke(1.dp, IslamicGold.copy(alpha = 0.72f))
         ) {
             Row(
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 5.dp),
+                modifier = Modifier.fillMaxWidth()
+                    .background(Brush.linearGradient(listOf(Color(0xFF2B6A8D), Color(0xFF102E50), Color(0xFF061326))), RoundedCornerShape(16.dp))
+                    .padding(horizontal = 12.dp, vertical = 5.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
