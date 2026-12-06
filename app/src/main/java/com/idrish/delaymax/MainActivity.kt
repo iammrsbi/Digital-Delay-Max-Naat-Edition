@@ -38,15 +38,15 @@ import androidx.core.content.ContextCompat
 import kotlin.math.cos
 import kotlin.math.sin
 
-private val Night = Color(0xFF030817)
-private val Panel = Color(0xFF0A1930)
-private val PanelRaised = Color(0xFF123653)
-private val Accent = Color(0xFF25E8FF)
-private val MicOff = Color(0xFFD83F69)
-private val Muted = Color(0xFF9AB8CE)
-private val Titanium = Color(0xFF10213D)
-private val NeonBlue = Color(0xFF25E8FF)
-private val IslamicGold = Color(0xFFF4C76B)
+private val Night = Color(0xFF080B10)
+private val Panel = Color(0xFF151A22)
+private val PanelRaised = Color(0xFF222A35)
+private val Accent = Color(0xFF57D8F5)
+private val MicOff = Color(0xFFE34D55)
+private val Muted = Color(0xFF9AA3B2)
+private val Titanium = Color(0xFF171D27)
+private val NeonBlue = Color(0xFF57D8F5)
+private val IslamicGold = Color(0xFF596273)
 private val DelayModeMinRanges = linkedMapOf("S" to 12.5f, "M" to 50f, "L" to 200f)
 private val DelayModeRanges = linkedMapOf("S" to 50f, "M" to 200f, "L" to 800f)
 
@@ -559,17 +559,18 @@ private fun DigitalDelayApp(engine: AudioEngine) {
                         }
                     }
                 }
-                Text("EFFECT CONTROLS", color = Muted, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
+                Text("DELAY CONTROLS", color = Muted, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
                 Column(
                     modifier = Modifier.fillMaxWidth()
-                        .background(Brush.linearGradient(listOf(Color(0xFF17456A), Color(0xFF0A1B31), Color(0xFF06101F))), RoundedCornerShape(20.dp))
-                        .border(1.dp, IslamicGold.copy(alpha = 0.55f), RoundedCornerShape(20.dp))
-                        .padding(vertical = 12.dp, horizontal = 8.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                        .background(Brush.linearGradient(listOf(Color(0xFF252B35), Color(0xFF121720), Color(0xFF0C1017))), RoundedCornerShape(20.dp))
+                        .border(1.dp, Color(0xFF465164), RoundedCornerShape(20.dp))
+                        .padding(vertical = 12.dp, horizontal = 5.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
-                        DigitalRangeControl("FEEDBACK", percent(feedback), feedback, 0f..0.9f, 0.05f, Modifier.weight(1f)) { feedback = it }
-                        DigitalRangeControl("E.LEVEL", percent(echoLevel), echoLevel, 0f..1f, 0.05f, Modifier.weight(1f)) { echoLevel = it }
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
+                        RotaryKnob("TIME", "${delayMs.toInt()} ms", delayMs, delayMinMs..delayMaxMs, Modifier.weight(1f)) { delayMs = it }
+                        RotaryKnob("FEEDBACK", percent(feedback), feedback, 0f..0.65f, Modifier.weight(1f)) { feedback = it }
+                        RotaryKnob("MIX", percent(echoLevel), echoLevel, 0f..1f, Modifier.weight(1f)) { echoLevel = it }
                     }
                 }
 
