@@ -246,7 +246,11 @@ class AudioEngine {
             val requestedOutput = if (outputRoute == "BLUETOOTH") {
                 outputDevices.firstOrNull {
                     it.type == AudioDeviceInfo.TYPE_BLUETOOTH_A2DP ||
-                    (android.os.Build.VERSION.SDK_INT >= 31 && it.type == AudioDeviceInfo.TYPE_BLE_SPEAKER)
+                    it.type == AudioDeviceInfo.TYPE_BLUETOOTH_SCO ||
+                    (android.os.Build.VERSION.SDK_INT >= 31 && (
+                        it.type == AudioDeviceInfo.TYPE_BLE_SPEAKER ||
+                        it.type == AudioDeviceInfo.TYPE_BLE_HEADSET
+                    ))
                 }
             } else {
                 outputDevices.firstOrNull { it.type == AudioDeviceInfo.TYPE_BUILTIN_SPEAKER }
