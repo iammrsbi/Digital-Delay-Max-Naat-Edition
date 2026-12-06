@@ -5,11 +5,8 @@ import android.content.pm.PackageManager
 import android.os.Bundle
 import android.media.AudioManager
 import android.os.SystemClock
-import android.net.Uri
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -34,11 +31,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.runtime.DisposableEffect
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 import androidx.core.content.ContextCompat
 import kotlin.math.cos
 import kotlin.math.sin
@@ -158,49 +151,8 @@ private fun DigitalDelayApp(engine: AudioEngine, onMicToggle: (Boolean) -> Unit)
     var eq910 by remember { mutableFloatStateOf(0f) }
     var eq3600 by remember { mutableFloatStateOf(0f) }
     var eq14000 by remember { mutableFloatStateOf(0f) }
-    val scope = rememberCoroutineScope()
-    var selectedAudioUri by remember { mutableStateOf<Uri?>(null) }
-    var processedAudio by remember { mutableStateOf<ProcessedAudio?>(null) }
-    var fileBusy by remember { mutableStateOf(false) }
-    var fileMessage by remember { mutableStateOf("Choose an audio file (MP3, WAV, M4A, AAC or OGG; device codec support required)") }
-    var previewPlayer by remember { mutableStateOf<PcmPreviewPlayer?>(null) }
-    var previewPaused by remember { mutableStateOf(false) }
-    var previewPositionMs by remember { mutableLongStateOf(0L) }
-    var previewStatus by remember { mutableStateOf("Select a file, then apply effects") }
     // TEMP DEBUG: bhul kaa code — remove after final device validation.
     var bhulKaaCodeMessage by remember { mutableStateOf<String?>(null) }
-
-    val openAudioLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-        if (uri != null) {
-            try {
-                context.contentResolver.takePersistableUriPermission(
-                    uri, android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION
-                )
-            } catch (_: Exception) { /* Some document providers do not offer persistable grants. */ }
-        }
-        previewPlayer?.stop()
-        previewPlayer = null
-        previewPaused = false
-        previewPositionMs = 0L
-        processedAudio = null
-        selectedAudioUri = uri
-        previewStatus = if (uri != null) "File selected • Apply effects to prepare preview" else "No file selected"
-        fileMessage = previewStatus
-    }
-    val saveWavLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("audio/wav")) { uri ->
-        val audio = processedAudio
-        if (uri != null && audio != null) scope.launch {
-            fileBusy = true
-            try {
-                withContext(Dispatchers.IO) {
-                    AudioFileProcessor.save(context.contentResolver, uri, AudioFileProcessor.encodeWav(audio))
-                }
-                fileMessage = "WAV export saved successfully"
-            } catch (error: Exception) {
-                fileMessage = "Export failed: ${error.message ?: "unknown error"}"
-            } finally { fileBusy = false }
-        }
-    }
 
     bhulKaaCodeMessage?.let { diagnostic ->
         AlertDialog(
@@ -209,10 +161,6 @@ private fun DigitalDelayApp(engine: AudioEngine, onMicToggle: (Boolean) -> Unit)
             text = { Text(diagnostic) },
             confirmButton = { TextButton(onClick = { bhulKaaCodeMessage = null }) { Text("OK") } }
         )
-    }
-
-    DisposableEffect(previewPlayer) {
-        onDispose { previewPlayer?.stop() }
     }
 
     LaunchedEffect(selectedDelayMode, delayMs, feedback, echoLevel, reverbMix, reverbSize, reverbDecaySeconds, leftDelayMs, rightDelayMs, dualFeedback, dualMix, compressorOn, compressorAmount, noiseReduction, noiseGateOn, outputGain, eq60, eq230, eq910, eq3600, eq14000, holdRecording, holdActive) {
@@ -599,201 +547,6 @@ private fun DigitalDelayApp(engine: AudioEngine, onMicToggle: (Boolean) -> Unit)
             }
                 
                 }
-                Column(
-                    modifier = Modifier.fillMaxWidth()
-                        .background(Panel.copy(alpha = 0.82f), RoundedCornerShape(18.dp))
-                        .border(1.dp, IslamicGold.copy(alpha = 0.75f), RoundedCornerShape(18.dp))
-                        .padding(8.dp),
-                    verticalArrangement = Arrangement.spacedBy(7.dp)
-                ) {
-                    Text("PICK FILE", color = IslamicGold, fontWeight = FontWeight.Black, style = MaterialTheme.typography.titleMedium)
-
-                SectionPanel("FILE ECHO • IMPORT") {
-                    Text(selectedAudioUri?.lastPathSegment ?: "No audio file selected", color = Color.White)
-                    Button(
-                        onClick = { openAudioLauncher.launch(arrayOf("audio/*")) },
-                        modifier = Modifier.fillMaxWidth(),
-                        colors = ButtonDefaults.buttonColors(containerColor = PanelRaised, contentColor = Accent)
-                    ) { Text("PICK AUDIO FILE") }
-                    Text("Supported input: MP3, WAV, M4A/AAC and OGG where Android provides a decoder. Export: WAV only.", color = Muted, style = MaterialTheme.typography.bodySmall)
-                }
-                SectionPanel("EFFECT PREVIEW") {
-                    Text(
-                        previewStatus,
-                        color = when {
-                            previewStatus.contains("error", true) || previewStatus.contains("failed", true) -> MicOff
-                            previewStatus.startsWith("Playing") -> Accent
-                            else -> Muted
-                        },
-                        fontWeight = FontWeight.SemiBold
-                    )
-                    processedAudio?.let { audio ->
-                        val durationMs = (audio.durationSeconds * 1000.0).toLong()
-                        Text(
-                            "${formatAudioTime(previewPositionMs.toDouble())} / ${formatAudioTime(durationMs.toDouble())}",
-                            color = Accent,
-                            fontWeight = FontWeight.Bold
-                        )
-                        LinearProgressIndicator(
-                            progress = { if (durationMs > 0) (previewPositionMs.toFloat() / durationMs).coerceIn(0f, 1f) else 0f },
-                            modifier = Modifier.fillMaxWidth().height(6.dp),
-                            color = Accent,
-                            trackColor = PanelRaised
-                        )
-                    }
-                    Button(
-                        onClick = {
-                            val uri = selectedAudioUri
-                            if (uri == null) {
-                                bhulKaaCodeMessage = "FILE PREVIEW NOT STARTED\nReason: No audio file is selected. Tap PICK AUDIO FILE first, choose an MP3/WAV/M4A/AAC/OGG file, then tap APPLY FULL EFFECT CHAIN."
-                            } else if (!fileBusy) {
-                                bhulKaaCodeMessage = "APPLY FULL EFFECT CHAIN PRESSED\nFile: ${uri.lastPathSegment ?: "Selected audio"}\nStatus: Processing started. Keep this screen open; the result or exact error will appear here."
-                                scope.launch {
-                                fileBusy = true
-                                previewStatus = "Processing audio…"
-                                fileMessage = "Processing audio…"
-                                previewPlayer?.stop()
-                                previewPlayer = null
-                                previewPaused = false
-                                try {
-                                    val result = withContext(Dispatchers.IO) {
-                                        AudioFileProcessor.decodeAndProcess(
-                                            context.contentResolver, uri, leftDelayMs, rightDelayMs, dualFeedback, dualMix,
-                                            delayMs, feedback, echoLevel, reverbSize, reverbMix, reverbDecaySeconds,
-                                            Equalizer(eq60, eq230, eq910, eq3600, eq14000),
-                                            compressorOn, compressorAmount, if (noiseGateOn) noiseReduction else 0f, outputGain
-                                        )
-                                    }
-                                    previewPlayer?.stop()
-                                    previewPlayer = null
-                                    previewPaused = false
-                                    previewPositionMs = 0L
-                                    processedAudio = result
-                                    previewStatus = "Ready to play • ${formatAudioTime(result.durationSeconds * 1000.0)}"
-                                    fileMessage = previewStatus
-                                    bhulKaaCodeMessage = "FILE EFFECT PROCESSING SUCCESS ✓\nDuration: ${formatAudioTime(result.durationSeconds * 1000.0)}\nDecoded peak: ${(result.decodedStats.peak * 100f).toInt()}%\nProcessed peak: ${(result.processedStats.peak * 100f).toInt()}%\nProcessed RMS: ${"%.4f".format(result.processedStats.rms)}\nNext: Tap PLAY PREVIEW and check the selected output."
-                                } catch (error: Exception) {
-                                    processedAudio = null
-                                    previewStatus = "Processing failed • ${error.message ?: "Unsupported audio"}"
-                                    fileMessage = previewStatus
-                                    val root = generateSequence(error as Throwable?) { it.cause }.last()
-                                    bhulKaaCodeMessage = "FILE EFFECT PROCESSING FAILED ✕\nType: ${error.javaClass.name}\nMessage: ${error.message ?: "No error message"}\nRoot cause: ${root.javaClass.name}: ${root.message ?: "No details"}\n\nPossible checks: file permission, Android codec support, unsupported PCM format, or preview memory limit."
-                                } finally { fileBusy = false }
-                                }
-                            }
-                        },
-                        enabled = !fileBusy,
-                        modifier = Modifier.fillMaxWidth(),
-                        colors = ButtonDefaults.buttonColors(containerColor = Accent, contentColor = Color.Black)
-                    ) { Text(if (fileBusy) "PROCESSING…" else "APPLY FULL EFFECT CHAIN", fontWeight = FontWeight.Bold) }
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Button(
-                            onClick = {
-                                val audio = processedAudio
-                                if (audio != null) {
-                                    previewPlayer?.stop()
-                                    previewPaused = false
-                                    previewPositionMs = 0L
-                                    previewStatus = "Playing preview"
-                                    fileMessage = previewStatus
-                                    try {
-                                        val previewOutputDevice = audioManager.getDevices(AudioManager.GET_DEVICES_OUTPUTS).firstOrNull {
-                                            if (selectedOutputRoute == "BLUETOOTH") {
-                                                it.type == android.media.AudioDeviceInfo.TYPE_BLUETOOTH_A2DP ||
-                                                    (android.os.Build.VERSION.SDK_INT >= 31 && it.type == android.media.AudioDeviceInfo.TYPE_BLE_SPEAKER)
-                                            } else {
-                                                it.type == android.media.AudioDeviceInfo.TYPE_BUILTIN_SPEAKER
-                                            }
-                                        } ?: throw IllegalStateException(
-                                            if (selectedOutputRoute == "BLUETOOTH") "Connect a Bluetooth audio device first"
-                                            else "Phone speaker is not available"
-                                        )
-                                        previewPlayer = PcmPreviewPlayer(
-                                            audio.format.sampleRate,
-                                            audio.format.channels,
-                                            audio.samples,
-                                            preferredOutputDevice = previewOutputDevice,
-                                            onProgress = { position ->
-                                                scope.launch { previewPositionMs = position }
-                                            },
-                                            onComplete = {
-                                                scope.launch {
-                                                    previewPlayer = null
-                                                    previewPaused = false
-                                                    previewPositionMs = (audio.durationSeconds * 1000.0).toLong()
-                                                    previewStatus = "Playback complete"
-                                                    fileMessage = previewStatus
-                                                }
-                                            },
-                                            onError = { message ->
-                                                scope.launch {
-                                                    previewPaused = false
-                                                    previewStatus = "Playback error • $message"
-                                                    fileMessage = previewStatus
-                                                }
-                                            }
-                                        ).also { it.play() }
-                                    } catch (error: Exception) {
-                                        previewStatus = "Preview could not start • ${error.message ?: error.javaClass.simpleName}"
-                                        fileMessage = previewStatus
-                                        bhulKaaCodeMessage = "PLAY PREVIEW FAILED ✕\n${error.javaClass.name}: ${error.message ?: "No details"}\nSelected output: $selectedOutputRoute\nCheck Bluetooth connection or phone speaker availability."
-                                    }
-                                }
-                            },
-                            enabled = processedAudio != null && !fileBusy,
-                            modifier = Modifier.weight(1f),
-                            colors = ButtonDefaults.buttonColors(containerColor = PanelRaised, contentColor = Accent)
-                        ) { Text("PLAY PREVIEW") }
-                        Button(
-                            onClick = {
-                                if (previewPaused) {
-                                    previewPlayer?.resume()
-                                    previewPaused = false
-                                    previewStatus = "Playing preview"
-                                } else {
-                                    previewPlayer?.pause()
-                                    previewPaused = true
-                                    previewStatus = "Preview paused"
-                                }
-                                fileMessage = previewStatus
-                            },
-                            enabled = previewPlayer != null,
-                            modifier = Modifier.weight(1f),
-                            colors = ButtonDefaults.buttonColors(containerColor = PanelRaised, contentColor = Accent)
-                        ) { Text(if (previewPaused) "RESUME" else "PAUSE") }
-                        Button(
-                            onClick = {
-                                previewPlayer?.stop()
-                                previewPlayer = null
-                                previewPaused = false
-                                previewPositionMs = 0L
-                                previewStatus = "Preview stopped"
-                                fileMessage = previewStatus
-                            },
-                            enabled = previewPlayer != null,
-                            modifier = Modifier.weight(1f),
-                            colors = ButtonDefaults.buttonColors(containerColor = PanelRaised, contentColor = Color.White)
-                        ) { Text("STOP") }
-                    }
-                }
-                CollapsiblePanel("ECHO CONTROLS • FILE MODE") {
-                    Text("These are linked to Live Pedal settings. Changes here also update Page 1.", color = Muted, style = MaterialTheme.typography.bodySmall)
-                    SliderControl("D.TIME", "${delayMs.toInt()} ms", delayMs, delayMinMs..delayMaxMs) { delayMs = it }
-                    SliderControl("FEEDBACK", percent(feedback), feedback, 0f..0.9f) { feedback = it }
-                    SliderControl("E.LEVEL", percent(echoLevel), echoLevel, 0f..1f) { echoLevel = it }
-                }
-                CollapsiblePanel("EXPORT PROCESSED AUDIO") {
-                    Text("WAV export only for now. MP3 export is temporarily unavailable; the original file remains unchanged.", color = Muted)
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Button(
-                            onClick = { saveWavLauncher.launch("DDM_MAX_Echo.wav") },
-                            enabled = processedAudio != null && !fileBusy,
-                            modifier = Modifier.weight(1f),
-                            colors = ButtonDefaults.buttonColors(containerColor = Accent, contentColor = Color.Black)
-                        ) { Text("SAVE WAV") }
-
-                    }
-                }
                 CollapsiblePanel("MIC ANC / NOISE SUPPRESSION • FILE GATE") {
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                         Text(if (noiseGateOn) "MIC ANC ON" else "MIC ANC OFF", color = if (noiseGateOn) Accent else Muted, fontWeight = FontWeight.Bold)
@@ -845,9 +598,6 @@ private fun DigitalDelayApp(engine: AudioEngine, onMicToggle: (Boolean) -> Unit)
                                     Text("Soft clipping protection is active to reduce harsh overloads. Actual loudness also depends on device volume and microphone hardware.", color = Muted, style = MaterialTheme.typography.bodySmall)
                                 }
                 PresetQuickButtons(selectedPreset, ::applyVocalPreset)
-
-            
-                }
             }
         } else {
             Column(
@@ -889,13 +639,8 @@ private fun DigitalDelayApp(engine: AudioEngine, onMicToggle: (Boolean) -> Unit)
                 }
             }
         }
-        Text(if (selectedTab == "Live") "LIVE MIC  •  FILE PREVIEW  •  PORTRAIT CONSOLE" else selectedTab.uppercase(), color = Accent, style = MaterialTheme.typography.labelSmall)
+        Text(if (selectedTab == "Live") "LIVE MIC  •  PORTRAIT CONSOLE" else selectedTab.uppercase(), color = Accent, style = MaterialTheme.typography.labelSmall)
     }
-}
-
-private fun formatAudioTime(milliseconds: Double): String {
-    val totalSeconds = (milliseconds / 1000.0).toInt().coerceAtLeast(0)
-    return "%d:%02d".format(totalSeconds / 60, totalSeconds % 60)
 }
 
 @Composable
