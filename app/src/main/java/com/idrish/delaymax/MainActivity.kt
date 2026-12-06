@@ -138,7 +138,7 @@ private fun DigitalDelayApp(engine: AudioEngine) {
     var compressorAmount by remember { mutableFloatStateOf(0.5f) }
     var noiseReduction by remember { mutableFloatStateOf(0.25f) }
     var noiseGateOn by remember { mutableStateOf(true) }
-    var outputGain by remember { mutableFloatStateOf(1.0f) }
+    var outputGain by remember { mutableFloatStateOf(0.40f) }
     var outputPeak by remember { mutableFloatStateOf(0f) }
     var tapBpm by remember { mutableIntStateOf(0) }
     var tapDivision by remember { mutableStateOf("Quarter") }
@@ -162,9 +162,10 @@ private fun DigitalDelayApp(engine: AudioEngine) {
         )
     }
 
-    LaunchedEffect(selectedDelayMode, delayMs, feedback, echoLevel, reverbMix, reverbSize, reverbDecaySeconds, leftDelayMs, rightDelayMs, dualFeedback, dualMix, compressorOn, compressorAmount, noiseReduction, noiseGateOn, outputGain, eq60, eq230, eq910, eq3600, eq14000, holdRecording, holdActive) {
-        engine.setDualDelay(leftDelayMs, rightDelayMs, dualFeedback, dualMix)
-        if (selectedDelayMode != "HOLD" && !holdRecording && !holdActive) engine.setPingPong(delayMs, feedback, echoLevel)
+    LaunchedEffect(selectedDelayMode, delayMs, feedback, echoLevel, reverbMix, reverbSize, reverbDecaySeconds, leftDelayMs, rightDelayMs, dualFeedback, dualMix, compressorOn, compressorAmount, noiseReduction, noiseGateOn, outputGain, eq60, eq230, eq910, eq3600, eq14000, holdRecording, holdActive, bypassOn) {
+        engine.setBypass(bypassOn)
+        engine.setDualDelay(leftDelayMs, rightDelayMs, dualFeedback.coerceAtMost(0.65f), dualMix)
+        if (selectedDelayMode != "HOLD" && !holdRecording && !holdActive) engine.setPingPong(delayMs, feedback.coerceAtMost(0.65f), echoLevel)
         // S/M/L are time ranges, not DSP modes. Do not switch out of HOLD while a loop is being captured/repeated.
         engine.setHallReverb(reverbSize, reverbMix, reverbDecaySeconds)
         engine.setCompressor(compressorOn, compressorAmount)
@@ -616,12 +617,12 @@ private fun DigitalDelayApp(engine: AudioEngine) {
                 CollapsiblePanel("DUAL DELAY • INDEPENDENT CHANNELS") {
                                     SliderControl("LEFT DELAY", "${leftDelayMs.toInt()} ms", leftDelayMs, 1f..1000f) { leftDelayMs = it }
                                     SliderControl("RIGHT DELAY", "${rightDelayMs.toInt()} ms", rightDelayMs, 1f..1000f) { rightDelayMs = it }
-                                    SliderControl("FEEDBACK", percent(dualFeedback), dualFeedback, 0f..0.9f) { dualFeedback = it }
+                                    SliderControl("FEEDBACK", percent(dualFeedback), dualFeedback, 0f..0.65f) { dualFeedback = it }
                                     SliderControl("MIX", percent(dualMix), dualMix, 0f..1f) { dualMix = it }
                                 }
                 CollapsiblePanel("PING PONG • STEREO MOVEMENT") {
                                     SliderControl("DELAY", "${delayMs.toInt()} ms", delayMs, delayMinMs..delayMaxMs) { delayMs = it }
-                                    SliderControl("FEEDBACK", percent(feedback), feedback, 0f..0.9f) { feedback = it }
+                                    SliderControl("FEEDBACK", percent(feedback), feedback, 0f..0.65f) { feedback = it }
                                     Text("Echo alternates Left → Right → Left. Mix follows the ECHO control above.", color = Muted, style = MaterialTheme.typography.bodySmall)
                                 }
                 CollapsiblePanel("$reverbTypeLabel REVERB • LAST IN CHAIN") {
@@ -631,7 +632,7 @@ private fun DigitalDelayApp(engine: AudioEngine) {
                                     SliderControl("DECAY", "${"%.1f".format(reverbDecaySeconds)} sec", reverbDecaySeconds, 0.5f..8f) { reverbDecaySeconds = it }
                                 }
                 CollapsiblePanel("MASTER OUTPUT • LEVEL MONITOR") {
-                                    SliderControl("OUTPUT GAIN", "${"%.1f".format(outputGain)}x", outputGain, 0.5f..1.8f) { outputGain = it }
+                                    SliderControl("OUTPUT GAIN", "${"%.2f".format(outputGain)}x", outputGain, 0.1f..1.0f) { outputGain = it }
                                     Text("OUTPUT PEAK  ${(outputPeak * 100).toInt().coerceIn(0, 100)}%", color = Muted, style = MaterialTheme.typography.bodySmall)
                                     LinearProgressIndicator(
                                         progress = outputPeak.coerceIn(0f, 1f),
@@ -639,7 +640,7 @@ private fun DigitalDelayApp(engine: AudioEngine) {
                                         color = Accent,
                                         trackColor = PanelRaised
                                     )
-                                    Text("Soft clipping protection is active to reduce harsh overloads. Actual loudness also depends on device volume and microphone hardware.", color = Muted, style = MaterialTheme.typography.bodySmall)
+                                    Text(if (selectedOutputRoute == "BLUETOOTH") "Bluetooth monitoring: gain up to 1.0x. Phone speaker monitoring is automatically capped at 0.55x to reduce acoustic feedback; use Bluetooth/headphones for louder monitoring." else "Speaker safety active: output gain is capped at 0.55x to reduce mic-to-speaker feedback. For louder monitoring, select Bluetooth/headphones.", color = Muted, style = MaterialTheme.typography.bodySmall)
                                 }
                 PresetQuickButtons(selectedPreset, ::applyVocalPreset)
             }
