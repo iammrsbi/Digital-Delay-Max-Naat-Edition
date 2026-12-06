@@ -7,6 +7,8 @@ import android.media.AudioManager
 import android.os.SystemClock
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -51,9 +53,7 @@ private val DelayModeRanges = linkedMapOf("S" to 50f, "M" to 200f, "L" to 800f)
 class MainActivity : ComponentActivity() {
     private var audioEngine: AudioEngine? = null
 
-    private val permission = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
-        if (granted) audioEngine?.start(this)
-    }
+
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -79,20 +79,7 @@ class MainActivity : ComponentActivity() {
                 )
             ) {
                 Surface(Modifier.fillMaxSize(), color = Night) {
-                    DigitalDelayApp(
-                        engine = audioEngine!!,
-                        onMicToggle = { enabled ->
-                            if (enabled) {
-                                val hasPermission = ContextCompat.checkSelfPermission(
-                                    this, Manifest.permission.RECORD_AUDIO
-                                ) == PackageManager.PERMISSION_GRANTED
-                                if (hasPermission) audioEngine?.start(this)
-                                else permission.launch(Manifest.permission.RECORD_AUDIO)
-                            } else {
-                                audioEngine?.stop()
-                            }
-                        }
-                    )
+                    DigitalDelayApp(engine = audioEngine!!)
                 }
             }
         }
@@ -106,9 +93,21 @@ class MainActivity : ComponentActivity() {
 }
 
 @Composable
-private fun DigitalDelayApp(engine: AudioEngine, onMicToggle: (Boolean) -> Unit) {
+private fun DigitalDelayApp(engine: AudioEngine) {
     val context = LocalContext.current
     var micOn by remember { mutableStateOf(false) }
+    var micStartError by remember { mutableStateOf<String?>(null) }
+    val micPermissionLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        if (granted) {
+            micOn = engine.start(context)
+            micStartError = if (micOn) null else engine.lastStartError ?: "Microphone could not start"
+        } else {
+            micOn = false
+            micStartError = "Microphone permission was denied. Allow microphone access in Android settings."
+        }
+    }
     var outputMenuOpen by remember { mutableStateOf(false) }
     var voiceMenuOpen by remember { mutableStateOf(false) }
     var selectedOutputRoute by remember { mutableStateOf("SPEAKER") }
@@ -331,8 +330,16 @@ private fun DigitalDelayApp(engine: AudioEngine, onMicToggle: (Boolean) -> Unit)
         ) {
             Button(
                 onClick = {
-                    micOn = !micOn
-                    onMicToggle(micOn)
+                    if (micOn) {
+                        engine.stop()
+                        micOn = false
+                        micStartError = null
+                    } else if (ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
+                        micOn = engine.start(context)
+                        micStartError = if (micOn) null else engine.lastStartError ?: "Microphone could not start"
+                    } else {
+                        micPermissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
+                    }
                 },
                 modifier = Modifier.weight(1.2f).height(42.dp),
                 shape = RoundedCornerShape(14.dp),
