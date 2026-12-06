@@ -67,7 +67,7 @@ class DelayProcessor(private val sampleRate: Int = 48_000) {
     @Volatile var rightDelayTimeMs: Float = 350f
         set(value) { field = value.coerceIn(1f, 1000f) }
     @Volatile var feedback: Float = 0.25f
-        set(value) { field = value.coerceIn(0f, 0.90f) }
+        set(value) { field = value.coerceIn(0f, 0.65f) }
     @Volatile var mix: Float = 0.35f
         set(value) { field = value.coerceIn(0f, 1f) }
     /** Second tap time is a proportion of the primary delay. */
