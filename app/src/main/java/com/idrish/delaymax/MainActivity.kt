@@ -138,7 +138,7 @@ private fun DigitalDelayApp(engine: AudioEngine) {
     var compressorAmount by remember { mutableFloatStateOf(0.5f) }
     var noiseReduction by remember { mutableFloatStateOf(0.25f) }
     var noiseGateOn by remember { mutableStateOf(true) }
-    var outputGain by remember { mutableFloatStateOf(engine.outputGain) }
+    var outputGain by remember { mutableFloatStateOf(1.0f) }
     var outputPeak by remember { mutableFloatStateOf(0f) }
     var tapBpm by remember { mutableIntStateOf(0) }
     var tapDivision by remember { mutableStateOf("Quarter") }
@@ -463,15 +463,34 @@ private fun DigitalDelayApp(engine: AudioEngine) {
                 } else {
                 SectionPanel("DD-6 MODE SELECTOR • D.TIME RANGE") {
                     Text("Selected: $selectedDelayMode  •  D.TIME ${delayMinMs}–${delayMaxMs.toInt()} ms", color = NeonBlue, fontWeight = FontWeight.Bold)
-                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        listOf(listOf("S", "M", "L", "HOLD")).forEach { rowModes ->
-                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                rowModes.forEach { mode ->
-                                    val selected = selectedDelayMode == mode
-                                    Button(onClick = { selectedDelayMode = mode; if (mode != "HOLD") { delayMs = delayMs.coerceIn(DelayModeMinRanges.getValue(mode), DelayModeRanges.getValue(mode)); holdActive = false; holdRecording = false; holdReady = false; engine.stopHoldRecording() } }, modifier = Modifier.weight(1f), contentPadding = PaddingValues(horizontal = 3.dp, vertical = 10.dp), colors = ButtonDefaults.buttonColors(containerColor = if (selected) NeonBlue else PanelRaised, contentColor = if (selected) Color.Black else Color.White)) { Text(when (mode) { "S" -> "S • SHORT"; "M" -> "M • MEDIUM ★"; "L" -> "L • LONG"; "HOLD" -> "HOLD • LOOP"; else -> mode }, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold) }
-                                }
-                            }
+                    Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                        Text("DELAY RANGE  •  SHORT / MEDIUM / LONG", color = Muted, style = MaterialTheme.typography.labelSmall)
+                        Slider(
+                            value = when (selectedDelayMode) { "S" -> 0f; "M" -> 1f; else -> 2f },
+                            onValueChange = { position ->
+                                val mode = when (position.toInt().coerceIn(0, 2)) { 0 -> "S"; 1 -> "M"; else -> "L" }
+                                selectedDelayMode = mode
+                                delayMs = delayMs.coerceIn(DelayModeMinRanges.getValue(mode), DelayModeRanges.getValue(mode))
+                                holdActive = false
+                                holdRecording = false
+                                holdReady = false
+                                engine.stopHoldRecording()
+                            },
+                            valueRange = 0f..2f,
+                            steps = 1,
+                            colors = SliderDefaults.colors(thumbColor = NeonBlue, activeTrackColor = NeonBlue, inactiveTrackColor = PanelRaised)
+                        )
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                            Text("S • 12.5–50 ms", color = if (selectedDelayMode == "S") NeonBlue else Muted, style = MaterialTheme.typography.labelSmall)
+                            Text("M • 50–200 ms", color = if (selectedDelayMode == "M") NeonBlue else Muted, style = MaterialTheme.typography.labelSmall)
+                            Text("L • 200–800 ms", color = if (selectedDelayMode == "L") NeonBlue else Muted, style = MaterialTheme.typography.labelSmall)
                         }
+                        OutlinedButton(
+                            onClick = { selectedDelayMode = "HOLD"; holdActive = false; holdRecording = false; holdReady = false; engine.stopHoldRecording() },
+                            modifier = Modifier.fillMaxWidth(),
+                            colors = ButtonDefaults.outlinedButtonColors(contentColor = if (selectedDelayMode == "HOLD") Color.Black else NeonBlue),
+                            border = androidx.compose.foundation.BorderStroke(1.dp, NeonBlue)
+                        ) { Text(if (selectedDelayMode == "HOLD") "HOLD • LOOP SELECTED" else "HOLD • LOOP", fontWeight = FontWeight.Bold) }
                     }
                     if (selectedDelayMode != "HOLD") {
                         DigitalRangeControl("D.TIME", "${delayMs.toInt()} ms", delayMs, delayMinMs..delayMaxMs, maxOf(0.5f, delayMaxMs / 100f), Modifier.fillMaxWidth()) { delayMs = it }
@@ -559,13 +578,13 @@ private fun DigitalDelayApp(engine: AudioEngine) {
             }
                 
                 }
-                CollapsiblePanel("MIC ANC / NOISE SUPPRESSION • FILE GATE") {
+                CollapsiblePanel("MIC NOISE SUPPRESSION") {
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                         Text(if (noiseGateOn) "MIC ANC ON" else "MIC ANC OFF", color = if (noiseGateOn) Accent else Muted, fontWeight = FontWeight.Bold)
                         Switch(checked = noiseGateOn, onCheckedChange = { noiseGateOn = it })
                     }
                     DigitalLevelControl("ANC LEVEL", noiseReduction, 0.05f) { noiseReduction = it }
-                    Text("Mic: Android NoiseSuppressor when supported. Files: software noise reduction during processing. This is not headphone ANC.", color = Muted, style = MaterialTheme.typography.bodySmall)
+                    Text("Mic noise suppression uses Android NoiseSuppressor when the phone supports it. It is not headphone ANC.", color = Muted, style = MaterialTheme.typography.bodySmall)
                 }
                 CollapsiblePanel("FIVE-BAND EQ • ±12 dB") {
                     SliderControl("60 Hz • BASS", db(eq60), eq60, -12f..12f) { eq60 = it }
@@ -599,7 +618,7 @@ private fun DigitalDelayApp(engine: AudioEngine) {
                                     SliderControl("DECAY", "${"%.1f".format(reverbDecaySeconds)} sec", reverbDecaySeconds, 0.5f..8f) { reverbDecaySeconds = it }
                                 }
                 CollapsiblePanel("MASTER OUTPUT • LEVEL MONITOR") {
-                                    SliderControl("OUTPUT GAIN", "${"%.1f".format(outputGain)}x", outputGain, 0.5f..3.0f) { outputGain = it }
+                                    SliderControl("OUTPUT GAIN", "${"%.1f".format(outputGain)}x", outputGain, 0.5f..1.8f) { outputGain = it }
                                     Text("OUTPUT PEAK  ${(outputPeak * 100).toInt().coerceIn(0, 100)}%", color = Muted, style = MaterialTheme.typography.bodySmall)
                                     LinearProgressIndicator(
                                         progress = outputPeak.coerceIn(0f, 1f),
