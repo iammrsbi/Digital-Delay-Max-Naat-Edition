@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - sound-styles-feature9
+      - fix/mic-feedback-dsp-wiring
     paths:
       - '.github/workflows/kotlin-compile-check.yml'
       - '**/*.kt'
