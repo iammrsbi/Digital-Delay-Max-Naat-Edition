@@ -68,6 +68,9 @@ class AudioEngine {
 
     @Volatile var outputPeak: Float = 0f
         private set
+    @Volatile var lastStartError: String? = null
+        private set
+    val isRunning: Boolean get() = running.get()
     @Volatile private var effectsBypassed: Boolean = false
 
     fun setBypass(enabled: Boolean) { effectsBypassed = enabled }
@@ -171,15 +174,19 @@ class AudioEngine {
         equalizerProcessor.setGains(preset.equalizer)
     }
 
-    @Synchronized fun start(context: Context) {
-        if (running.get()) return
+    @Synchronized fun start(context: Context): Boolean {
+        if (running.get()) return true
+        lastStartError = null
         val inputMin = AudioRecord.getMinBufferSize(
             SAMPLE_RATE, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT
         )
         val outputMin = AudioTrack.getMinBufferSize(
             SAMPLE_RATE, AudioFormat.CHANNEL_OUT_STEREO, AudioFormat.ENCODING_PCM_16BIT
         )
-        if (inputMin <= 0 || outputMin <= 0) return
+        if (inputMin <= 0 || outputMin <= 0) {
+            lastStartError = "This phone does not support the required 48 kHz audio input/output."
+            return false
+        }
 
         val inputBytes = maxOf(inputMin, FRAMES_PER_BLOCK * 2) * 2
         val outputBytes = maxOf(outputMin, FRAMES_PER_BLOCK * 4) * 2
@@ -191,16 +198,14 @@ class AudioEngine {
             .setChannelMask(AudioFormat.CHANNEL_OUT_STEREO).build()
 
         val input = try {
-            // Use Android's communication capture path so supported devices can apply
-            // acoustic echo cancellation and voice-oriented capture processing.
-            try {
-                AudioRecord.Builder().setAudioSource(MediaRecorder.AudioSource.VOICE_COMMUNICATION)
-                    .setAudioFormat(inputFormat).setBufferSizeInBytes(inputBytes).build()
-            } catch (_: Exception) {
-                AudioRecord.Builder().setAudioSource(MediaRecorder.AudioSource.MIC)
-                    .setAudioFormat(inputFormat).setBufferSizeInBytes(inputBytes).build()
-            }
-        } catch (_: Exception) { return }
+            // Use the handset microphone's normal capture path for full-band voice.
+            // Hardware AEC/NS are attached explicitly below when the device supports them.
+            AudioRecord.Builder().setAudioSource(MediaRecorder.AudioSource.MIC)
+                .setAudioFormat(inputFormat).setBufferSizeInBytes(inputBytes).build()
+        } catch (error: Exception) {
+            lastStartError = "Phone microphone could not be opened: ${error.message ?: "device busy"}"
+            return false
+        }
 
         val output = try {
             AudioTrack.Builder()
@@ -210,15 +215,17 @@ class AudioEngine {
                 )
                 .setAudioFormat(outputFormat).setBufferSizeInBytes(outputBytes)
                 .setTransferMode(AudioTrack.MODE_STREAM).build()
-        } catch (_: Exception) {
+        } catch (error: Exception) {
             input.release()
-            return
+            lastStartError = "Audio output could not be opened: ${error.message ?: "device unavailable"}"
+            return false
         }
 
         if (input.state != AudioRecord.STATE_INITIALIZED || output.state != AudioTrack.STATE_INITIALIZED) {
             input.release()
             output.release()
-            return
+            lastStartError = "Android could not initialize the microphone or speaker audio stream."
+            return false
         }
 
         recorder = input
@@ -252,12 +259,14 @@ class AudioEngine {
                 noiseSuppressor = NoiseSuppressor.create(input.audioSessionId)?.apply { enabled = noiseSuppressorEnabled }
             }
             input.startRecording()
+            output.setVolume(1.0f)
             output.play()
             running.set(true)
-        } catch (_: Exception) {
+        } catch (error: Exception) {
             running.set(false)
+            lastStartError = "Live audio could not start: ${error.message ?: error.javaClass.simpleName}"
             releaseAudioObjects()
-            return
+            return false
         }
 
         worker = Thread {
@@ -306,6 +315,7 @@ class AudioEngine {
                 }
             }
         }.apply { name = "DDM-DSP-Audio"; start() }
+        return true
     }
 
     /** Soft-knee ceiling limits overloads while allowing the master gain to lift quiet output. */
