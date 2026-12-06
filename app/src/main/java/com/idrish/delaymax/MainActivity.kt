@@ -177,6 +177,11 @@ private fun DigitalDelayApp(engine: AudioEngine) {
     LaunchedEffect(micOn) {
         while (micOn) {
             outputPeak = engine.outputPeak
+            if (!engine.isRunning) {
+                micOn = false
+                micStartError = engine.lastStartError ?: "Live microphone audio stopped unexpectedly."
+                break
+            }
             delay(100)
         }
         outputPeak = 0f
