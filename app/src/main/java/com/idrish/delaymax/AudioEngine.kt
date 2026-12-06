@@ -57,14 +57,17 @@ class AudioEngine {
     private var worker: Thread? = null
     private var echoCanceler: AcousticEchoCanceler? = null
     private var noiseSuppressor: NoiseSuppressor? = null
+    private var activeAudioManager: AudioManager? = null
+    private var previousAudioMode: Int? = null
 
     @Volatile var inputGain: Float = 1f
         set(value) { field = value.coerceIn(0.1f, 3f) }
 
     @Volatile var outputRoute: String = "SPEAKER"
 
-    @Volatile var outputGain: Float = 1.8f
-        set(value) { field = value.coerceIn(0.5f, 3.0f) }
+    /** Conservative live-monitor gain; speaker playback is additionally attenuated. */
+    @Volatile var outputGain: Float = 0.40f
+        set(value) { field = value.coerceIn(0.1f, 1.0f) }
 
     @Volatile var outputPeak: Float = 0f
         private set
@@ -231,9 +234,13 @@ class AudioEngine {
         recorder = input
         player = output
         try {
+            val manager = context.getSystemService(Context.AUDIO_SERVICE) as AudioManager
+            activeAudioManager = manager
+            previousAudioMode = manager.mode
+            manager.mode = AudioManager.MODE_IN_COMMUNICATION
             // Always prefer the phone's built-in microphone, even when a Bluetooth
             // headset is connected for output.
-            val builtInMic = (context.getSystemService(Context.AUDIO_SERVICE) as AudioManager)
+            val builtInMic = manager
                 .getDevices(AudioManager.GET_DEVICES_INPUTS)
                 .firstOrNull { it.type == AudioDeviceInfo.TYPE_BUILTIN_MIC }
             if (builtInMic != null && !input.setPreferredDevice(builtInMic)) {
@@ -241,7 +248,7 @@ class AudioEngine {
             }
 
             // Route only playback. Bluetooth is output-only; microphone stays on the phone.
-            val outputDevices = (context.getSystemService(Context.AUDIO_SERVICE) as AudioManager)
+            val outputDevices = manager
                 .getDevices(AudioManager.GET_DEVICES_OUTPUTS)
             val requestedOutput = if (outputRoute == "BLUETOOTH") {
                 outputDevices.firstOrNull {
@@ -263,7 +270,7 @@ class AudioEngine {
             }
             // Protect the built-in mic from speaker-to-mic acoustic feedback where supported.
             // AEC may reduce some room-return from the speaker; Bluetooth output avoids this path.
-            if (outputRoute == "SPEAKER" && AcousticEchoCanceler.isAvailable()) {
+            if (AcousticEchoCanceler.isAvailable()) {
                 echoCanceler = AcousticEchoCanceler.create(input.audioSessionId)?.apply { enabled = true }
             }
             if (NoiseSuppressor.isAvailable()) {
@@ -300,19 +307,22 @@ class AudioEngine {
 
                 for (i in 0 until count) {
                     val rawMic = (inputPcm[i] / 32768f * inputGain).coerceIn(-1f, 1f)
+                    // Keep acoustic speaker monitoring below unity. Bluetooth output does not
+                    // feed directly back into the handset mic in the normal use case.
+                    val routeSafeGain = if (outputRoute == "SPEAKER") outputGain.coerceAtMost(0.55f) else outputGain
                     val left: Float
                     val right: Float
                     if (effectsBypassed) {
                         // True pedal bypass: no compressor, EQ, delay, reverb or noise gate.
-                        left = softLimit(rawMic * outputGain)
+                        left = softLimit(rawMic * routeSafeGain)
                         right = left
                     } else {
                         var sample = dynamicsProcessor.process(rawMic)
                         sample = equalizerProcessor.process(sample)
                         delayProcessor.processStereo(sample, sample, stereo)
                         pingPongProcessor.processStereo(stereo[0], stereo[1], pingPong)
-                        left = softLimit(reverbProcessor.process(pingPong[0]) * outputGain)
-                        right = softLimit(rightReverbProcessor.process(pingPong[1]) * outputGain)
+                        left = softLimit(reverbProcessor.process(pingPong[0]) * routeSafeGain)
+                        right = softLimit(rightReverbProcessor.process(pingPong[1]) * routeSafeGain)
                     }
                     val peak = maxOf(abs(left), abs(right))
                     outputPeak = maxOf(outputPeak * 0.92f, peak)
@@ -377,6 +387,11 @@ class AudioEngine {
         try { player?.release() } catch (_: Exception) { }
         recorder = null
         player = null
+        try {
+            previousAudioMode?.let { activeAudioManager?.mode = it }
+        } catch (_: Exception) { }
+        previousAudioMode = null
+        activeAudioManager = null
     }
 
     fun release() = stop()
