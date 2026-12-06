@@ -131,8 +131,8 @@ private fun DigitalDelayApp(engine: AudioEngine) {
     var reverbSize by remember { mutableFloatStateOf(0.75f) }
     var reverbDecaySeconds by remember { mutableFloatStateOf(2.8f) }
     var leftDelayMs by remember { mutableFloatStateOf(320f) }
-    var dualFeedback by remember { mutableFloatStateOf(0.35f) }
-    var dualMix by remember { mutableFloatStateOf(0.40f) }
+    var dualFeedback by remember { mutableFloatStateOf(0f) }
+    var dualMix by remember { mutableFloatStateOf(0f) }
     var rightDelayMs by remember { mutableFloatStateOf(450f) }
     var compressorOn by remember { mutableStateOf(false) }
     var compressorAmount by remember { mutableFloatStateOf(0.5f) }
