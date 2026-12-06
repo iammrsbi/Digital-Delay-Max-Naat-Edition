@@ -200,7 +200,7 @@ class AudioEngine {
         val input = try {
             // Use the handset microphone's normal capture path for full-band voice.
             // Hardware AEC/NS are attached explicitly below when the device supports them.
-            AudioRecord.Builder().setAudioSource(MediaRecorder.AudioSource.MIC)
+            AudioRecord.Builder().setAudioSource(MediaRecorder.AudioSource.VOICE_COMMUNICATION)
                 .setAudioFormat(inputFormat).setBufferSizeInBytes(inputBytes).build()
         } catch (error: Exception) {
             lastStartError = "Phone microphone could not be opened: ${error.message ?: "device busy"}"
@@ -210,8 +210,8 @@ class AudioEngine {
         val output = try {
             AudioTrack.Builder()
                 .setAudioAttributes(
-                    AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA)
-                        .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC).build()
+                    AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_VOICE_COMMUNICATION)
+                        .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build()
                 )
                 .setAudioFormat(outputFormat).setBufferSizeInBytes(outputBytes)
                 .setTransferMode(AudioTrack.MODE_STREAM).build()
@@ -295,14 +295,21 @@ class AudioEngine {
                 }
 
                 for (i in 0 until count) {
-                    var sample = inputPcm[i] / 32768f
-                    sample = (sample * inputGain).coerceIn(-1f, 1f)
-                    sample = dynamicsProcessor.process(sample)
-                    sample = equalizerProcessor.process(sample)
-                    delayProcessor.processStereo(sample, sample, stereo)
-                    pingPongProcessor.processStereo(stereo[0], stereo[1], pingPong)
-                    val left = if (effectsBypassed) softLimit(sample * outputGain) else softLimit(reverbProcessor.process(pingPong[0]) * outputGain)
-                    val right = if (effectsBypassed) softLimit(sample * outputGain) else softLimit(rightReverbProcessor.process(pingPong[1]) * outputGain)
+                    val rawMic = (inputPcm[i] / 32768f * inputGain).coerceIn(-1f, 1f)
+                    val left: Float
+                    val right: Float
+                    if (effectsBypassed) {
+                        // True pedal bypass: no compressor, EQ, delay, reverb or noise gate.
+                        left = softLimit(rawMic * outputGain)
+                        right = left
+                    } else {
+                        var sample = dynamicsProcessor.process(rawMic)
+                        sample = equalizerProcessor.process(sample)
+                        delayProcessor.processStereo(sample, sample, stereo)
+                        pingPongProcessor.processStereo(stereo[0], stereo[1], pingPong)
+                        left = softLimit(reverbProcessor.process(pingPong[0]) * outputGain)
+                        right = softLimit(rightReverbProcessor.process(pingPong[1]) * outputGain)
+                    }
                     val peak = maxOf(abs(left), abs(right))
                     outputPeak = maxOf(outputPeak * 0.92f, peak)
                     outputPcm[i * 2] = toPcm16(left)
