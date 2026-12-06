@@ -3,7 +3,7 @@ name: Android Debug APK
 on:
   # Draft APK build for the current approved source branch.
   push:
-    branches: [sound-styles-feature9]
+    branches: [sound-styles-feature9, fix/mic-feedback-dsp-wiring]
     paths:
       - .github/workflows/android.yml
       - app/src/**
