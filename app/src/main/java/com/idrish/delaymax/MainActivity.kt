@@ -426,7 +426,11 @@ private fun DigitalDelayApp(engine: AudioEngine) {
                             engine.outputRoute = "SPEAKER"
                             outputRouteMessage = "Phone speaker selected"
                             outputMenuOpen = false
-                            if (micOn) { engine.stop(); engine.start(context) }
+                            if (micOn) {
+                                engine.stop()
+                                micOn = engine.start(context)
+                                micStartError = if (micOn) null else engine.lastStartError ?: "Audio route restart failed"
+                            }
                         }
                     )
                     DropdownMenuItem(
@@ -434,13 +438,21 @@ private fun DigitalDelayApp(engine: AudioEngine) {
                         onClick = {
                             val bluetoothAvailable = audioManager.getDevices(AudioManager.GET_DEVICES_OUTPUTS).any {
                                 it.type == android.media.AudioDeviceInfo.TYPE_BLUETOOTH_A2DP ||
-                                    (android.os.Build.VERSION.SDK_INT >= 31 && it.type == android.media.AudioDeviceInfo.TYPE_BLE_SPEAKER)
+                                    it.type == android.media.AudioDeviceInfo.TYPE_BLUETOOTH_SCO ||
+                                    (android.os.Build.VERSION.SDK_INT >= 31 && (
+                                        it.type == android.media.AudioDeviceInfo.TYPE_BLE_SPEAKER ||
+                                        it.type == android.media.AudioDeviceInfo.TYPE_BLE_HEADSET
+                                    ))
                             }
                             if (bluetoothAvailable) {
                                 selectedOutputRoute = "BLUETOOTH"
                                 engine.outputRoute = "BLUETOOTH"
                                 outputRouteMessage = "Bluetooth output requested • Phone mic remains selected"
-                                if (micOn) { engine.stop(); engine.start(context) }
+                                if (micOn) {
+                                engine.stop()
+                                micOn = engine.start(context)
+                                micStartError = if (micOn) null else engine.lastStartError ?: "Audio route restart failed"
+                            }
                             } else {
                                 outputRouteMessage = "No Bluetooth audio device connected"
                             }
@@ -467,6 +479,7 @@ private fun DigitalDelayApp(engine: AudioEngine) {
                         Text("DELAY RANGE  •  SHORT / MEDIUM / LONG", color = Muted, style = MaterialTheme.typography.labelSmall)
                         Slider(
                             value = when (selectedDelayMode) { "S" -> 0f; "M" -> 1f; else -> 2f },
+                            enabled = selectedDelayMode != "HOLD",
                             onValueChange = { position ->
                                 val mode = when (position.toInt().coerceIn(0, 2)) { 0 -> "S"; 1 -> "M"; else -> "L" }
                                 selectedDelayMode = mode
