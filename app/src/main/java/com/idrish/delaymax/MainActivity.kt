@@ -424,6 +424,7 @@ private fun DigitalDelayApp(engine: AudioEngine) {
                         text = { Text("PHONE SPEAKER") },
                         onClick = {
                             selectedOutputRoute = "SPEAKER"
+                            outputGain = outputGain.coerceAtMost(0.55f)
                             engine.outputRoute = "SPEAKER"
                             outputRouteMessage = "Phone speaker selected"
                             outputMenuOpen = false
@@ -632,7 +633,7 @@ private fun DigitalDelayApp(engine: AudioEngine) {
                                     SliderControl("DECAY", "${"%.1f".format(reverbDecaySeconds)} sec", reverbDecaySeconds, 0.5f..8f) { reverbDecaySeconds = it }
                                 }
                 CollapsiblePanel("MASTER OUTPUT • LEVEL MONITOR") {
-                                    SliderControl("OUTPUT GAIN", "${"%.2f".format(outputGain)}x", outputGain, 0.1f..1.0f) { outputGain = it }
+                                    SliderControl("OUTPUT GAIN", "${"%.2f".format(outputGain)}x", outputGain.coerceIn(0.1f, if (selectedOutputRoute == "SPEAKER") 0.55f else 1.0f), 0.1f..(if (selectedOutputRoute == "SPEAKER") 0.55f else 1.0f)) { outputGain = it }
                                     Text("OUTPUT PEAK  ${(outputPeak * 100).toInt().coerceIn(0, 100)}%", color = Muted, style = MaterialTheme.typography.bodySmall)
                                     LinearProgressIndicator(
                                         progress = outputPeak.coerceIn(0f, 1f),
