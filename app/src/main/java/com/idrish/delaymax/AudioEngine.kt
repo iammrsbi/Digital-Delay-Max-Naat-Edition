@@ -37,8 +37,8 @@ class AudioEngine {
         delayProcessor.mode = DelayProcessor.Mode.DUAL
         delayProcessor.leftDelayTimeMs = 320f
         delayProcessor.rightDelayTimeMs = 450f
-        delayProcessor.feedback = 0.18f
-        delayProcessor.mix = 0.22f
+        delayProcessor.feedback = 0f
+        delayProcessor.mix = 0f
         pingPongProcessor.mode = DelayProcessor.Mode.PING_PONG
         pingPongProcessor.delayTimeMs = 380f
         pingPongProcessor.feedback = 0.15f
