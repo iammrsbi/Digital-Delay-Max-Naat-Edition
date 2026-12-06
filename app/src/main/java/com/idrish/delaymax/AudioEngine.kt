@@ -236,7 +236,9 @@ class AudioEngine {
             val builtInMic = (context.getSystemService(Context.AUDIO_SERVICE) as AudioManager)
                 .getDevices(AudioManager.GET_DEVICES_INPUTS)
                 .firstOrNull { it.type == AudioDeviceInfo.TYPE_BUILTIN_MIC }
-            if (builtInMic != null) input.setPreferredDevice(builtInMic)
+            if (builtInMic != null && !input.setPreferredDevice(builtInMic)) {
+                throw IllegalStateException("Android could not select the built-in phone microphone")
+            }
 
             // Route only playback. Bluetooth is output-only; microphone stays on the phone.
             val outputDevices = (context.getSystemService(Context.AUDIO_SERVICE) as AudioManager)
@@ -249,7 +251,12 @@ class AudioEngine {
             } else {
                 outputDevices.firstOrNull { it.type == AudioDeviceInfo.TYPE_BUILTIN_SPEAKER }
             }
-            requestedOutput?.let { output.setPreferredDevice(it) }
+            if (outputRoute == "BLUETOOTH" && requestedOutput == null) {
+                throw IllegalStateException("No supported Bluetooth audio output is connected")
+            }
+            if (requestedOutput != null && !output.setPreferredDevice(requestedOutput)) {
+                throw IllegalStateException("Android could not select the requested audio output")
+            }
             // Protect the built-in mic from speaker-to-mic acoustic feedback where supported.
             // AEC may reduce some room-return from the speaker; Bluetooth output avoids this path.
             if (outputRoute == "SPEAKER" && AcousticEchoCanceler.isAvailable()) {
@@ -280,7 +287,10 @@ class AudioEngine {
                     input.read(inputPcm, 0, inputPcm.size, AudioRecord.READ_BLOCKING)
                 } catch (_: Exception) { -1 }
                 if (count <= 0) {
-                    if (count < 0) running.set(false)
+                    if (count < 0) {
+                        lastStartError = "Microphone input stream stopped (AudioRecord error $count)."
+                        running.set(false)
+                    }
                     continue
                 }
 
@@ -308,6 +318,7 @@ class AudioEngine {
                         )
                     } catch (_: Exception) { -1 }
                     if (writtenSamples <= 0) {
+                        lastStartError = "Speaker output stream stopped (AudioTrack error $writtenSamples)."
                         running.set(false)
                         break
                     }
